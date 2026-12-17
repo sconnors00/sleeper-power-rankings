@@ -41,8 +41,11 @@ uv run ffpr blurb              # print a chat-ready recap of the latest week
 Every command accepts `--league <id>` and `--season <year>` overrides.
 
 Raw Sleeper API responses are cached under `data/<season>/raw/` (gitignored)
-so completed weeks are never refetched and builds work offline once cached;
-the in-progress week and league/roster/user data are always refetched. The
+so builds work offline once cached. Weeks of a finished season are served
+from the cache and never refetched; every week of the current season, plus
+league/roster/user data, is refetched on each build (late waiver claims and
+stat corrections keep changing a week after its games end), falling back to
+the cache only if the network fails. The
 `data/players_nfl.json` cache (the ~5 MB player map) refreshes at most once a
 day, per Sleeper's guidance.
 
@@ -79,7 +82,8 @@ badge; the reigning champ gets a trophy).
 ### Draft grades
 
 `draft.html` grades the auction: each pick's surplus is its market value
-(same price curve) minus the price paid, summed per team and mapped to a
+(from the league's own price-vs-rank curve, fitted to the auction's
+non-keeper prices) minus the price paid, summed per team and mapped to a
 letter grade by z-score. Keepers are listed but excluded -- their prices come
 from keeper rules, not open bidding. League-wide biggest steals and overpays
 round out the page. Requires a completed auction draft; snake drafts are
@@ -87,7 +91,8 @@ skipped.
 
 ### Roster moves
 
-Each week page has a "Roster moves" table (right after power rankings):
+Each week page has a "Roster moves" table (after the rankings and lineup
+tables):
 every team's adds and drops that week, sourced from Sleeper's transactions
 log for that week (waivers with the FAAB bid, free agent pickups, trades).
 Failed transactions (an outbid claim, a vetoed trade) never happened, so
@@ -155,8 +160,9 @@ every past season too, each into its own `site/<year>/` (fully
 self-contained: own `data.js`, own `static/`), alongside the current season
 at `site/` root. Every page gets a "Season" dropdown next to the week picker
 for jumping between years. Past seasons build with their own draft grades
-(if that season had a completed auction) but never pre-season rankings or a
-provisional week -- those only make sense for the current, in-progress
+(if that season had a completed auction) and their own Week 0 pre-season
+rankings (if there was a season before them), but never a provisional week
+or playoff odds -- those only make sense for the current, in-progress
 season.
 
 ## Weekly flow
@@ -169,7 +175,8 @@ to the repo -- every run rebuilds `site/` from scratch from the Sleeper API.
 ## GitHub setup (one-time, manual)
 
 This repo ships `.github/workflows/build.yml`, which installs `uv`, runs
-`ffpr build`, and publishes `site/` to GitHub Pages. You need to configure
+the test suite, runs `ffpr build`, and publishes `site/` to GitHub Pages
+(a failing test stops the deploy). You need to configure
 two things in the GitHub UI:
 
 1. **Repo secret** -- **Settings > Secrets and variables > Actions > New
@@ -187,8 +194,9 @@ at `https://sconnors00.github.io/sleeper-power-rankings/` (already set as
 `site_url` in `config.toml`).
 
 Note: GitHub Actions' `schedule` cron is UTC-only (no timezone support), so
-the workflow is pinned to `11:00 UTC` Tuesdays, which is 7:00am during EDT
-and drifts to 6:00am during EST (the US DST boundary). Adjust the cron in
+the workflow is pinned to `11:41 UTC` Tuesdays, which is 7:41am during EDT
+and drifts to 6:41am during EST (the US DST boundary), with a backstop run
+at `15:41 UTC` in case GitHub drops the first. Adjust the cron in
 `.github/workflows/build.yml` if you want it exact year-round.
 
 Because `site/` is fully self-contained (relative asset paths, no absolute
