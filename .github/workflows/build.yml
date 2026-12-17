@@ -39,6 +39,10 @@ jobs:
           key: sleeper-data-${{ github.run_id }}
           restore-keys: |
             sleeper-data-
+      # ci.yml runs alongside this workflow but doesn't gate it, so test here:
+      # don't publish a site built by code that fails its own tests. The
+      # tests only read committed fixtures (no network, no secrets).
+      - run: cargo test
       - run: cargo build --release
       - run: ./target/release/ffpr build --provisional
         env:

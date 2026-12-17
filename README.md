@@ -181,8 +181,9 @@ to the repo -- every run rebuilds `site/` from scratch from the Sleeper API.
 
 ## GitHub setup (one-time, manual)
 
-This repo ships `.github/workflows/build.yml`, which builds the release binary,
-runs `ffpr build`, and publishes `site/` to GitHub Pages. You need to configure
+This repo ships `.github/workflows/build.yml`, which runs the tests, builds the
+release binary, runs `ffpr build`, and publishes `site/` to GitHub Pages (a
+failing test stops the deploy). You need to configure
 two things in the GitHub UI:
 
 1. **Repo secret** -- **Settings > Secrets and variables > Actions > New
