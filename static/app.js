@@ -860,3 +860,19 @@
     update();
   });
 })();
+
+// Arrow keys step between weeks via the pager's rel=prev/next links. Kept
+// apart from the charts so it works when the Chart.js CDN doesn't load.
+(function () {
+  "use strict";
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName))) return;
+    var link = document.querySelector(
+      e.key === "ArrowLeft" ? ".week-pager a[rel=prev]" : ".week-pager a[rel=next]"
+    );
+    if (link) window.location.href = link.href;
+  });
+})();

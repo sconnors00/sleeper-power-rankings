@@ -376,3 +376,20 @@ section h3 { font-size: 1rem; margin: 1.25rem 0 0.25rem; }
   color: var(--link);
   cursor: pointer;
 }
+
+/* Previous / next week links at the foot of every week page */
+.week-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--gridline);
+}
+.week-pager a {
+  text-decoration: none;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}

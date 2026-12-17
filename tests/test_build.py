@@ -1,7 +1,7 @@
 import json
 import re
 
-from ffpr.build import build_data_js, render_site
+from ffpr.build import _week_neighbors, build_data_js, render_site
 from ffpr.compute import build_season_board, build_teams, build_week_summaries
 from ffpr.models import SeasonSummary
 
@@ -135,7 +135,7 @@ def test_render_site_writes_week0_when_preseason_present(tmp_path, teams_only_se
     assert (out / "weeks" / "week-0.html").exists()
     html = (out / "weeks" / "week-0.html").read_text()
     assert "Pre-season power rankings" in html
-    assert '<option value="../weeks/week-0.html">Preseason</option>' in html
+    assert '<option value="../weeks/week-0.html" selected>Preseason</option>' in html
 
 
 def test_render_site_no_week0_without_preseason_data(tmp_path, teams_only_season):
@@ -161,7 +161,10 @@ def test_render_site_writes_season_recap_when_complete(
     assert "Lowest scoring active player" in html
     assert "Closest game of the year" in html
     assert "Biggest blowout of the year" in html
-    assert '<option value="../weeks/week-6.html">Season recap</option>' in html
+    assert '<option value="../weeks/week-6.html" selected>Season recap</option>' in html
+    # the recap is the last page: it links back to week 5 and nowhere forward
+    assert 'rel="prev" title="Previous week (&larr; key)" href="../weeks/week-5.html"' in html
+    assert 'rel="next"' not in html
 
 
 def test_render_site_no_season_recap_when_incomplete(
@@ -626,3 +629,49 @@ def test_results_call_a_tie_a_tie_and_an_unfinished_game_a_lead(
     live = (out / "weeks" / "week-6.html").read_text().split("<h2>Results</h2>")[1]
     assert " def. " not in live
     assert live.count(" leads ") == len(matchups_week5) // 2
+
+
+def test_week_neighbors():
+    weeks = [0, 1, 2, 3, 15]
+    assert _week_neighbors(weeks, 0) == (None, 1)
+    assert _week_neighbors(weeks, 2) == (1, 3)
+    assert _week_neighbors(weeks, 15) == (3, None)
+    assert _week_neighbors(weeks, 7) == (None, None)
+    assert _week_neighbors([4], 4) == (None, None)
+
+
+def test_week_pages_link_to_neighbouring_weeks(
+    tmp_path, rosters, users, matchups_week5, transactions_week5, players, league, teams_only_season
+):
+    from ffpr.compute import build_provisional_week_summary
+
+    season = _make_season(rosters, users, matchups_week5, transactions_week5, players, league)
+    season.preseason = _make_preseason_rows(teams_only_season)
+    rosters_by_id = {r["roster_id"]: r for r in rosters}
+    season.provisional_week_summary = build_provisional_week_summary(
+        6, matchups_week5, transactions_week5, rosters_by_id, players
+    )
+    season.provisional_week = 6
+    out = tmp_path / "site"
+    render_site(season, out)
+
+    week5 = (out / "weeks" / "week-5.html").read_text()
+    assert 'rel="prev" title="Previous week (&larr; key)" href="../weeks/week-0.html"' in week5
+    assert "&larr; Preseason</a>" in week5
+    assert 'rel="next" title="Next week (&rarr; key)" href="../weeks/week-6.html"' in week5
+    assert "Week 6 &rarr;</a>" in week5
+    assert '<option value="../weeks/week-5.html" selected>Week 5</option>' in week5
+
+    # the index page is week 5 too, one directory up
+    index = (out / "index.html").read_text()
+    assert 'href="weeks/week-0.html">&larr; Preseason</a>' in index
+    assert 'href="weeks/week-6.html">Week 6 &rarr;</a>' in index
+
+    week0 = (out / "weeks" / "week-0.html").read_text()
+    assert 'rel="prev"' not in week0
+    assert 'href="../weeks/week-5.html">Week 5 &rarr;</a>' in week0
+
+    # pages that aren't one week's view get no pager and no preselected week
+    season_html = (out / "season.html").read_text()
+    assert "week-pager" not in season_html
+    assert " selected>Week" not in season_html

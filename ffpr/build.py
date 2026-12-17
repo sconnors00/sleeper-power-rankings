@@ -79,6 +79,17 @@ def _year_url(year: str) -> str:
     return f"{year}/index.html"
 
 
+def _week_neighbors(all_weeks: list[int], week: int) -> tuple[int | None, int | None]:
+    """The weeks either side of `week` in the week picker's order, for the
+    previous/next links. None at either end, or if `week` isn't listed."""
+    if week not in all_weeks:
+        return None, None
+    i = all_weeks.index(week)
+    prev_week = all_weeks[i - 1] if i > 0 else None
+    next_week = all_weeks[i + 1] if i + 1 < len(all_weeks) else None
+    return prev_week, next_week
+
+
 def build_data_js(season: SeasonSummary) -> str:
     """Serialize everything the charts need into window.FFPR = {...}."""
     teams = {
@@ -343,6 +354,7 @@ def _week_context(season: SeasonSummary, wk, asset_prefix: str, is_index: bool) 
         "playoff": wk.week >= season.playoff_week_start,
         "provisional": wk.week == season.provisional_week,
         "rankings_frozen": rankings_frozen,
+        "this_week": wk.week,
     }
 
 
@@ -620,6 +632,10 @@ def render_site(
         "recap_week": season.playoff_week_start,
         "all_weeks": _all_week_numbers(season),
         "week_url": _week_url,
+        "week_neighbors": _week_neighbors,
+        # Pages that are one week's view set this; it drives the pager and
+        # preselects the week picker.
+        "this_week": None,
     }
 
     week_template = env.get_template("week.html")
@@ -637,13 +653,18 @@ def render_site(
 
     if season.preseason:
         week0_template = env.get_template("week0.html")
-        html = week0_template.render(**common, asset_prefix="../", preseason_rows=preseason_rows)
+        html = week0_template.render(
+            **{**common, "this_week": 0}, asset_prefix="../", preseason_rows=preseason_rows
+        )
         (weeks_dir / "week-0.html").write_text(html)
 
     if _season_is_complete(season):
         recap_template = env.get_template("season_recap.html")
         html = recap_template.render(
-            **common, asset_prefix="../", teams=season.teams, records=season.season_board.records
+            **{**common, "this_week": season.playoff_week_start},
+            asset_prefix="../",
+            teams=season.teams,
+            records=season.season_board.records,
         )
         (weeks_dir / f"week-{season.playoff_week_start}.html").write_text(html)
 
@@ -684,25 +705,25 @@ def render_site(
             ctx = _week_context(
                 season, season.provisional_week_summary, asset_prefix="../", is_index=False
             )
-            html = week_template.render(**common, **ctx)
+            html = week_template.render(**{**common, **ctx})
             (weeks_dir / f"week-{season.provisional_week_summary.week}.html").write_text(html)
         return
 
     for wk in season.weeks:
         ctx = _week_context(season, wk, asset_prefix="../", is_index=False)
-        html = week_template.render(**common, **ctx)
+        html = week_template.render(**{**common, **ctx})
         (weeks_dir / f"week-{wk.week}.html").write_text(html)
 
     if season.provisional_week_summary is not None:
         ctx = _week_context(
             season, season.provisional_week_summary, asset_prefix="../", is_index=False
         )
-        html = week_template.render(**common, **ctx)
+        html = week_template.render(**{**common, **ctx})
         (weeks_dir / f"week-{season.provisional_week_summary.week}.html").write_text(html)
 
     latest = season.weeks[-1]
     ctx = _week_context(season, latest, asset_prefix="", is_index=True)
-    html = week_template.render(**common, **ctx)
+    html = week_template.render(**{**common, **ctx})
     (output_dir / "index.html").write_text(html)
 
     season_template = env.get_template("season.html")

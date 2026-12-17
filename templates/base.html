@@ -1,3 +1,4 @@
+{% macro week_label(w) %}{% if w == 0 %}Preseason{% elif w == recap_week %}Season recap{% else %}Week {{ w }}{% endif %}{% endmacro %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -21,15 +22,15 @@
     {% if has_rivalries %}<a href="{{ asset_prefix }}rivalries.html">Rivalries</a>{% endif %}
     <a href="{{ asset_prefix }}how-it-works.html">How it works</a>
     {% if all_weeks %}
-    <select class="week-picker" onchange="if(this.value) window.location = this.value;">
+    <select class="week-picker" aria-label="Jump to week" onchange="if(this.value) window.location = this.value;">
       <option value="">Jump to week&hellip;</option>
       {% for w in all_weeks %}
-      <option value="{{ asset_prefix }}{{ week_url(w) }}">{% if w == 0 %}Preseason{% elif w == recap_week %}Season recap{% else %}Week {{ w }}{% endif %}</option>
+      <option value="{{ asset_prefix }}{{ week_url(w) }}"{% if w == this_week %} selected{% endif %}>{{ week_label(w) }}</option>
       {% endfor %}
     </select>
     {% endif %}
     {% if all_seasons | length > 1 %}
-    <select class="week-picker" onchange="if(this.value) window.location = this.value;">
+    <select class="week-picker" aria-label="Season" onchange="if(this.value) window.location = this.value;">
       <option value="">Season&hellip;</option>
       {% for y in all_seasons %}
       <option value="{{ asset_prefix }}{{ site_root_prefix }}{{ year_url(y) }}" {% if y == season_year %}selected{% endif %}>{{ y }}</option>
@@ -40,6 +41,15 @@
 </header>
 <main class="site-main">
 {% block content %}{% endblock %}
+{% if this_week is not none %}
+{% set prev_week, next_week = week_neighbors(all_weeks, this_week) %}
+{% if prev_week is not none or next_week is not none %}
+<nav class="week-pager" aria-label="Previous and next week">
+  {% if prev_week is not none %}<a class="week-pager-prev" rel="prev" title="Previous week (&larr; key)" href="{{ asset_prefix }}{{ week_url(prev_week) }}">&larr; {{ week_label(prev_week) }}</a>{% else %}<span></span>{% endif %}
+  {% if next_week is not none %}<a class="week-pager-next" rel="next" title="Next week (&rarr; key)" href="{{ asset_prefix }}{{ week_url(next_week) }}">{{ week_label(next_week) }} &rarr;</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
 </main>
 <footer class="site-footer">
   <p>Built automatically from <a href="https://docs.sleeper.com" target="_blank" rel="noopener">Sleeper</a> league data.</p>
