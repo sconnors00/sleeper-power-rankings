@@ -305,3 +305,59 @@ fn the_season_charts_jump_link_hides_with_the_charts() {
     assert!(html.contains("<a href=\"#charts\" class=\"chart-only\">Charts</a>"));
     assert!(html.contains("<section id=\"charts\" class=\"chart-only\">"));
 }
+
+/// The `<section id="results">` of a rendered week page.
+fn results_section(html: &str) -> &str {
+    let start = html
+        .find("<section id=\"results\">")
+        .expect("results section");
+    let end = start + html[start..].find("</section>").expect("section ends");
+    &html[start..end]
+}
+
+#[test]
+fn results_call_a_tie_a_tie_and_an_unfinished_game_a_lead() {
+    let data = tempfile::tempdir().unwrap();
+    let mut season = fixture_season(data.path());
+    let games = season.weeks.last().unwrap().matchups.len() / 2;
+
+    // The in-progress week: week 5's scores, still being played.
+    let mut live = season.weeks.last().unwrap().clone();
+    live.week = 6;
+    live.power_rankings.clear();
+    season.provisional_week = Some(6);
+    season.provisional_week_summary = Some(live);
+
+    // One of week 5's games ends level.
+    let week5 = season.weeks.last_mut().unwrap();
+    let tied: Vec<i64> = week5
+        .matchups
+        .iter_mut()
+        .filter(|m| m.matchup_id == 4)
+        .map(|m| {
+            m.team_points = 150.0;
+            m.roster_id
+        })
+        .collect();
+    assert_eq!(tied.len(), 2);
+
+    let out = tempfile::tempdir().unwrap();
+    render(&season, out.path());
+
+    let html = read(&out.path().join("weeks/week-5.html"));
+    let results = results_section(&html);
+    assert_eq!(
+        results
+            .matches("<span class=\"matchup-margin\">tied</span>")
+            .count(),
+        1
+    );
+    assert_eq!(results.matches("matchup-margin\">by ").count(), games - 1);
+    assert_eq!(results.matches("matchup-winner").count(), games - 1);
+    assert!(!results.contains("by 0.00"));
+
+    let html = read(&out.path().join("weeks/week-6.html"));
+    let results = results_section(&html);
+    assert_eq!(results.matches("matchup-margin\">leads by ").count(), games);
+    assert!(!results.contains("matchup-margin\">by "));
+}

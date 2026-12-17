@@ -111,11 +111,13 @@
 <section id="results">
   <h2>Results</h2>
   <ul class="scoreboard">
+    {#- A tie has no winner; a game still being played has a leader, not a result. #}
     {% for r in results %}
+    {% set level = r.margin == 0 %}
     <li class="matchup">
-      <div class="matchup-side matchup-winner">{{ ui.team_inline(r.winner_team) }}<span class="matchup-score">{{ r.winner_points | fmt2 }}</span></div>
+      <div class="matchup-side{% if not level %} matchup-winner{% endif %}">{{ ui.team_inline(r.winner_team) }}<span class="matchup-score">{{ r.winner_points | fmt2 }}</span></div>
       <div class="matchup-side">{{ ui.team_inline(r.loser_team) }}<span class="matchup-score">{{ r.loser_points | fmt2 }}</span></div>
-      <span class="matchup-margin">by {{ r.margin | fmt2 }}</span>
+      <span class="matchup-margin">{% if level %}{{ "level" if provisional else "tied" }}{% else %}{{ "leads by" if provisional else "by" }} {{ r.margin | fmt2 }}{% endif %}</span>
     </li>
     {% endfor %}
   </ul>
