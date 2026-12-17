@@ -84,7 +84,8 @@ badge; the reigning champ gets a trophy).
 ### Draft grades
 
 `draft.html` grades the auction: each pick's surplus is its market value
-(same price curve) minus the price paid, summed per team and mapped to a
+(from the league's own price-vs-rank curve, fitted to the auction's
+non-keeper prices) minus the price paid, summed per team and mapped to a
 letter grade by z-score. Keepers are listed but excluded -- their prices come
 from keeper rules, not open bidding. League-wide biggest steals and overpays
 round out the page. Requires a completed auction draft; snake drafts are
@@ -127,7 +128,7 @@ budget.
   players that would even a one-sided deal, and a shareable link
   (`trades.html#trade=<roster>:<players>/<roster>:<players>`). It runs in the
   browser from `data.js`; the lineup and verdict logic mirror
-  `compute.best_lineup` and `compute.trade_verdict`.
+  `compute::matchups::best_lineup` and `compute::trades::trade_verdict`.
 - **This season's trades** -- each trade graded on points scored since
   (players' starts for their new team) and on the value of what each side
   received, going forward.
@@ -168,9 +169,10 @@ every past season too, each into its own `site/<year>/` (fully
 self-contained: own `data.js`, own `static/`), alongside the current season
 at `site/` root. Every page gets a "Season" dropdown in the header
 for jumping between years. Past seasons build with their own draft grades
-(if that season had a completed auction) but never pre-season rankings or a
-provisional week -- those only make sense for the current, in-progress
-season.
+(if that season had a completed auction) and their own Week 0 pre-season
+rankings (if there was a season before them), but never a provisional week,
+playoff odds or a trade calculator -- those only make sense for the current,
+in-progress season.
 
 ## Weekly flow
 
