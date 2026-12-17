@@ -10,8 +10,56 @@ use crate::models::{
     SeasonLineupRow, SeasonRecords, Team, WeekSummary,
 };
 
-type Holders = (Vec<i64>, i64, f64);
-type PlayerHolders = (Vec<(i64, PlayerScore)>, i64);
+/// A season record as it builds up: every entry tied at the best value so
+/// far, each with the week it came in (ties can span weeks).
+struct Record<T> {
+    holders: Vec<T>,
+    weeks: Vec<i64>,
+    value: f64,
+    highest: bool,
+}
+
+impl<T> Record<T> {
+    fn highest() -> Self {
+        Record {
+            holders: Vec::new(),
+            weeks: Vec::new(),
+            value: f64::NEG_INFINITY,
+            highest: true,
+        }
+    }
+
+    fn lowest() -> Self {
+        Record {
+            value: f64::INFINITY,
+            highest: false,
+            ..Record::highest()
+        }
+    }
+
+    /// Consider `value`, scored by `holder` in `week`: a better value starts
+    /// the record over, an equal one joins it.
+    fn offer(&mut self, value: f64, week: i64, holder: impl FnOnce() -> T) {
+        let better = if self.highest {
+            value > self.value
+        } else {
+            value < self.value
+        };
+        if better {
+            self.holders.clear();
+            self.weeks.clear();
+            self.value = value;
+        }
+        if better || value == self.value {
+            self.holders.push(holder());
+            self.weeks.push(week);
+        }
+    }
+
+    fn into_parts(self) -> (Vec<T>, Vec<i64>, f64) {
+        (self.holders, self.weeks, self.value)
+    }
+}
 
 pub fn build_season_board(weeks: &[WeekSummary], teams: &BTreeMap<i64, Team>) -> SeasonBoard {
     let mut log = Vec::new();
@@ -22,14 +70,11 @@ pub fn build_season_board(weeks: &[WeekSummary], teams: &BTreeMap<i64, Team>) ->
     let mut scores_by_roster: BTreeMap<i64, BTreeMap<i64, f64>> =
         teams.keys().map(|rid| (*rid, BTreeMap::new())).collect();
 
-    let mut highest_team: Holders = (Vec::new(), 0, f64::NEG_INFINITY);
-    let mut lowest_team: Holders = (Vec::new(), 0, f64::INFINITY);
-    let mut highest_starter: PlayerHolders = (Vec::new(), 0);
-    let mut highest_starter_pts = f64::NEG_INFINITY;
-    let mut lowest_starter: PlayerHolders = (Vec::new(), 0);
-    let mut lowest_starter_pts = f64::INFINITY;
-    let mut highest_bench: PlayerHolders = (Vec::new(), 0);
-    let mut highest_bench_pts = f64::NEG_INFINITY;
+    let mut highest_team: Record<i64> = Record::highest();
+    let mut lowest_team: Record<i64> = Record::lowest();
+    let mut highest_starter: Record<(i64, PlayerScore)> = Record::highest();
+    let mut lowest_starter: Record<(i64, PlayerScore)> = Record::lowest();
+    let mut highest_bench: Record<(i64, PlayerScore)> = Record::highest();
     let mut closest_games: Vec<GameRecord> = Vec::new();
     let mut closest_margin = f64::INFINITY;
     let mut biggest_blowouts: Vec<GameRecord> = Vec::new();
@@ -94,48 +139,14 @@ pub fn build_season_board(weeks: &[WeekSummary], teams: &BTreeMap<i64, Team>) ->
                 }
             }
 
-            let pts = m.team_points;
-            if pts > highest_team.2 {
-                highest_team = (vec![m.roster_id], wk.week, pts);
-            } else if pts == highest_team.2 {
-                highest_team = (with_pushed(&highest_team.0, m.roster_id), wk.week, pts);
-            }
-            if pts < lowest_team.2 {
-                lowest_team = (vec![m.roster_id], wk.week, pts);
-            } else if pts == lowest_team.2 {
-                lowest_team = (with_pushed(&lowest_team.0, m.roster_id), wk.week, pts);
-            }
-
+            highest_team.offer(m.team_points, wk.week, || m.roster_id);
+            lowest_team.offer(m.team_points, wk.week, || m.roster_id);
             for p in &m.starters {
-                if p.points > highest_starter_pts {
-                    highest_starter_pts = p.points;
-                    highest_starter = (vec![(m.roster_id, p.clone())], wk.week);
-                } else if p.points == highest_starter_pts {
-                    highest_starter = (
-                        with_pushed_player(&highest_starter.0, m.roster_id, p),
-                        wk.week,
-                    );
-                }
-                if p.points < lowest_starter_pts {
-                    lowest_starter_pts = p.points;
-                    lowest_starter = (vec![(m.roster_id, p.clone())], wk.week);
-                } else if p.points == lowest_starter_pts {
-                    lowest_starter = (
-                        with_pushed_player(&lowest_starter.0, m.roster_id, p),
-                        wk.week,
-                    );
-                }
+                highest_starter.offer(p.points, wk.week, || (m.roster_id, p.clone()));
+                lowest_starter.offer(p.points, wk.week, || (m.roster_id, p.clone()));
             }
             for p in &m.bench {
-                if p.points > highest_bench_pts {
-                    highest_bench_pts = p.points;
-                    highest_bench = (vec![(m.roster_id, p.clone())], wk.week);
-                } else if p.points == highest_bench_pts {
-                    highest_bench = (
-                        with_pushed_player(&highest_bench.0, m.roster_id, p),
-                        wk.week,
-                    );
-                }
+                highest_bench.offer(p.points, wk.week, || (m.roster_id, p.clone()));
             }
         }
     }
@@ -162,16 +173,20 @@ pub fn build_season_board(weeks: &[WeekSummary], teams: &BTreeMap<i64, Team>) ->
     }
     pf_leaderboard.sort_by(|a, b| b.pf.partial_cmp(&a.pf).unwrap_or(std::cmp::Ordering::Equal));
 
+    let player_record = |r: Record<(i64, PlayerScore)>| {
+        let (pairs, weeks, _) = r.into_parts();
+        (pairs, weeks)
+    };
     let records = SeasonRecords {
-        highest_team_score: highest_team,
+        highest_team_score: highest_team.into_parts(),
         lowest_team_score: if weeks.is_empty() {
-            (Vec::new(), 0, 0.0)
+            (Vec::new(), Vec::new(), 0.0)
         } else {
-            lowest_team
+            lowest_team.into_parts()
         },
-        highest_starter,
-        lowest_starter,
-        highest_bench_player: highest_bench,
+        highest_starter: player_record(highest_starter),
+        lowest_starter: player_record(lowest_starter),
+        highest_bench_player: player_record(highest_bench),
         closest_games,
         biggest_blowouts,
     };
@@ -183,22 +198,6 @@ pub fn build_season_board(weeks: &[WeekSummary], teams: &BTreeMap<i64, Team>) ->
         records,
         lineup_leaderboard: build_lineup_leaderboard(weeks),
     }
-}
-
-fn with_pushed(ids: &[i64], rid: i64) -> Vec<i64> {
-    let mut out = ids.to_vec();
-    out.push(rid);
-    out
-}
-
-fn with_pushed_player(
-    holders: &[(i64, PlayerScore)],
-    rid: i64,
-    p: &PlayerScore,
-) -> Vec<(i64, PlayerScore)> {
-    let mut out = holders.to_vec();
-    out.push((rid, p.clone()));
-    out
 }
 
 /// The week and score of the best (or worst) entry; the first week wins a tie.

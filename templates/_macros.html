@@ -73,19 +73,21 @@
 </div>
 {%- endmacro %}
 
-{# A season record for a team score: rec is (roster ids, week, score). #}
+{# A season record for a team score: rec is (roster ids, weeks, score), with
+   each tied entry's own week. #}
 {% macro score_record(title, rec, tone="") -%}
-{% set rids, wk, score = rec %}
+{% set rids, wks, score = rec %}
 {% call award(title, score | fmt2, tone) %}
-<p class="award-teams">{% for rid in rids %}{{ teams[rid].name }}{% if not loop.last %}, {% endif %}{% endfor %} (Wk {{ wk }})</p>
+<p class="award-teams">{% for rid in rids %}{{ teams[rid].name }} (Wk {{ wks[loop.index0] }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
 {% endcall %}
 {%- endmacro %}
 
-{# A season record for a player: rec is ((roster id, player) pairs, week). #}
+{# A season record for a player: rec is ((roster id, player) pairs, weeks),
+   with each tied entry's own week. #}
 {% macro player_record(title, rec, tone="") -%}
-{% set pairs, wk = rec %}
+{% set pairs, wks = rec %}
 {% call award(title, pairs[0][1].points | fmt2 if pairs else "-", tone) %}
-<p class="award-teams">{% for rid, p in pairs %}{{ p.name }} ({{ teams[rid].name }}){% if not loop.last %}, {% endif %}{% endfor %} (Wk {{ wk }})</p>
+<p class="award-teams">{% for rid, p in pairs %}{{ p.name }} ({{ teams[rid].name }}, Wk {{ wks[loop.index0] }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
 {% endcall %}
 {%- endmacro %}
 

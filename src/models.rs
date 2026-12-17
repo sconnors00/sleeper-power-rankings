@@ -166,11 +166,13 @@ pub struct GameRecord {
 /// for the record.
 #[derive(Debug, Clone, Serialize)]
 pub struct SeasonRecords {
-    pub highest_team_score: (Vec<i64>, i64, f64),
-    pub lowest_team_score: (Vec<i64>, i64, f64),
-    pub highest_starter: (Vec<(i64, PlayerScore)>, i64),
-    pub lowest_starter: (Vec<(i64, PlayerScore)>, i64),
-    pub highest_bench_player: (Vec<(i64, PlayerScore)>, i64),
+    // Every entry tied at the record, with a parallel list of the week each
+    // came in: (roster ids, weeks, score) and ((roster id, player) pairs, weeks).
+    pub highest_team_score: (Vec<i64>, Vec<i64>, f64),
+    pub lowest_team_score: (Vec<i64>, Vec<i64>, f64),
+    pub highest_starter: (Vec<(i64, PlayerScore)>, Vec<i64>),
+    pub lowest_starter: (Vec<(i64, PlayerScore)>, Vec<i64>),
+    pub highest_bench_player: (Vec<(i64, PlayerScore)>, Vec<i64>),
     pub closest_games: Vec<GameRecord>,
     pub biggest_blowouts: Vec<GameRecord>,
 }

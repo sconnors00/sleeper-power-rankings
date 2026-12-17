@@ -477,3 +477,42 @@ fn a_traded_pick_without_a_season_reads_none_like_python() {
         .unwrap();
     assert_eq!(side.picks, vec!["None Rd 4".to_string()]);
 }
+
+#[test]
+fn tied_season_records_each_keep_their_own_week() {
+    // Week 6 repeats week 5, so every record is a tie across the two weeks:
+    // each entry has to keep its own week, not the last tie's.
+    let data = week5();
+    let roster_ids: Vec<i64> = data.rosters.iter().map(|r| r.roster_id).collect();
+    let raw = BTreeMap::from([(5, data.matchups.clone()), (6, data.matchups.clone())]);
+    let weeks = build_week_summaries(
+        &roster_ids,
+        &raw,
+        &BTreeMap::new(),
+        &data.rosters_by_id,
+        &data.players,
+        false,
+        &weights(),
+        3,
+        None,
+    );
+    let teams = build_teams(&data.rosters, &data.users);
+    let records = ffpr::compute::season::build_season_board(&weeks, &teams).records;
+
+    for (ids, wks, _) in [&records.highest_team_score, &records.lowest_team_score] {
+        assert_eq!(ids.len(), 2);
+        assert_eq!(ids[0], ids[1]);
+        assert_eq!(wks, &[5, 6]);
+    }
+    for (pairs, wks) in [&records.highest_starter, &records.lowest_starter] {
+        assert_eq!(pairs.len(), wks.len());
+        assert_eq!(
+            wks.iter().collect::<BTreeSet<_>>(),
+            BTreeSet::from([&5, &6])
+        );
+        assert_eq!(
+            wks.iter().filter(|w| **w == 5).count(),
+            wks.iter().filter(|w| **w == 6).count()
+        );
+    }
+}
