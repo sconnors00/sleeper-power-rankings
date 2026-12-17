@@ -719,6 +719,24 @@ tbody tr:hover td.pos-worst { background: var(--bad-soft); }
 /* Playoff odds: dashed rules under the last bye seed and the last playoff seed. */
 tr.cut-line td { border-bottom: 2px dashed var(--text-muted); }
 tr.bye-line td { border-bottom: 1px dashed var(--text-muted); }
+table.is-sorted tr:is(.cut-line, .bye-line) td { border-bottom: 1px solid var(--gridline); }
+
+/* Sortable table headers (app.js): the header text becomes a button, with an
+   arrow on the sorted column. */
+.sort-btn {
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.sort-btn:hover, th[aria-sort] { color: var(--text-primary); }
+th[aria-sort="ascending"] .sort-btn::after { content: " \25B2"; font-size: 0.8em; }
+th[aria-sort="descending"] .sort-btn::after { content: " \25BC"; font-size: 0.8em; }
 
 /* Tables whose cells hold sentences: on phones each row becomes a block,
    numbers labelled from data-label, the text below at full width. */

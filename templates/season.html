@@ -26,15 +26,15 @@
   {{ ui.section_head("Playoff odds", how="playoff-odds") }}
   <p class="note">From {{ season.playoff_odds_sims | thousands }} simulations of the remaining {{ season.remaining_weeks }} regular-season week{{ "s" if season.remaining_weeks != 1 }}. The top {{ season.playoff_teams }} make the playoffs{% if season.playoff_byes %} and the top {{ season.playoff_byes }} get first-round byes{% endif %}. Dashed lines mark the {% if season.playoff_byes %}bye and {% endif %}playoff cut.</p>
   <div class="table-scroll">
-  <table class="data-table">
+  <table class="data-table sortable">
     <thead><tr><th>Team</th><th>Playoffs</th>{% if season.playoff_byes %}<th class="num">Bye</th>{% endif %}<th class="num">#1 seed</th><th class="num">Record</th><th class="num">Proj. wins</th></tr></thead>
     <tbody>
       {% for r in season.playoff_odds %}
       <tr data-roster="{{ r.roster_id }}"{% if loop.index == season.playoff_teams %} class="cut-line"{% elif season.playoff_byes and loop.index == season.playoff_byes %} class="bye-line"{% endif %}>
         {{ ui.team_cell(teams[r.roster_id]) }}
-        <td><strong>{{ ui.meter(r.playoff_pct, r.playoff_pct | pct) }}</strong></td>
-        {% if season.playoff_byes %}<td class="num">{{ r.bye_pct | pct }}</td>{% endif %}
-        <td class="num">{{ r.top_seed_pct | pct }}</td>
+        <td data-sort="{{ r.playoff_pct }}"><strong>{{ ui.meter(r.playoff_pct, r.playoff_pct | pct) }}</strong></td>
+        {% if season.playoff_byes %}<td class="num" data-sort="{{ r.bye_pct }}">{{ r.bye_pct | pct }}</td>{% endif %}
+        <td class="num" data-sort="{{ r.top_seed_pct }}">{{ r.top_seed_pct | pct }}</td>
         <td class="num">{{ r.record }}</td>
         <td class="num">{{ "%.1f" | format(r.projected_wins) }}</td>
       </tr>
@@ -49,7 +49,7 @@
   <h2>Points-for leaderboard</h2>
   <p class="note">&#128081; counts the weeks each team was the league's top scorer.</p>
   <div class="table-scroll">
-  <table class="data-table">
+  <table class="data-table sortable">
     <thead><tr><th>Team</th><th class="num">PF</th><th class="num">Crowns</th><th class="num">Avg</th><th class="num">Best week</th><th class="num">Worst week</th></tr></thead>
     <tbody>
       {% for row in board.pf_leaderboard %}
@@ -57,10 +57,10 @@
       <tr data-roster="{{ row.roster_id }}">
         {{ ui.team_cell(teams[row.roster_id], rank=loop.index) }}
         <td class="num"><strong>{{ row.pf | fmt2 }}</strong></td>
-        <td class="num">{% if crowns %}&#128081; {{ crowns }}{% else %}<span class="note-inline">&mdash;</span>{% endif %}</td>
+        <td class="num" data-sort="{{ crowns }}">{% if crowns %}&#128081; {{ crowns }}{% else %}<span class="note-inline">&mdash;</span>{% endif %}</td>
         <td class="num">{{ row.avg | fmt2 }}</td>
-        <td class="num"><span class="note-inline">Wk {{ row.best_week }}</span> {{ row.best_week_score | fmt2 }}</td>
-        <td class="num"><span class="note-inline">Wk {{ row.worst_week }}</span> {{ row.worst_week_score | fmt2 }}</td>
+        <td class="num" data-sort="{{ row.best_week_score }}"><span class="note-inline">Wk {{ row.best_week }}</span> {{ row.best_week_score | fmt2 }}</td>
+        <td class="num" data-sort="{{ row.worst_week_score }}"><span class="note-inline">Wk {{ row.worst_week }}</span> {{ row.worst_week_score | fmt2 }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -71,12 +71,12 @@
 <section id="log">
   <h2>Weekly log</h2>
   <div class="table-scroll">
-  <table class="data-table">
-    <thead><tr><th>Week</th><th>Top scorer</th><th class="num">Score</th></tr></thead>
+  <table class="data-table sortable">
+    <thead><tr><th data-sort-asc>Week</th><th>Top scorer</th><th class="num">Score</th></tr></thead>
     <tbody>
       {% for entry in board.log %}
       <tr>
-        <td><a href="{{ asset_prefix }}{{ week_url(entry.week) }}">Week {{ entry.week }}</a></td>
+        <td data-sort="{{ entry.week }}"><a href="{{ asset_prefix }}{{ week_url(entry.week) }}">Week {{ entry.week }}</a></td>
         <td>{% for rid in entry.top_scorer_roster_ids %}{{ ui.team_inline(teams[rid]) }}{% if not loop.last %} {% endif %}{% endfor %}</td>
         <td class="num">{{ entry.top_score | fmt2 }}</td>
       </tr>
@@ -134,14 +134,14 @@
   {{ ui.section_head("Lineup efficiency", how="lineups") }}
   <p class="note">How close each manager's lineups came to the best possible lineup from their own roster, all season. Missed points are what the best lineup would have added.</p>
   <div class="table-scroll">
-  <table class="data-table">
+  <table class="data-table sortable">
     <thead><tr><th>Team</th><th class="num">Efficiency</th><th>Missed points</th><th class="num">Perfect weeks</th></tr></thead>
     <tbody>
       {% for r in board.lineup_leaderboard %}
       <tr data-roster="{{ r.roster_id }}">
         {{ ui.team_cell(teams[r.roster_id], rank=loop.index) }}
         <td class="num">{{ "%.1f%%" | format(r.efficiency * 100) }}</td>
-        <td>{{ ui.meter(r.left_on_bench / most_missed if most_missed else 0, r.left_on_bench | fmt2, "bad") }}</td>
+        <td data-sort="{{ r.left_on_bench }}">{{ ui.meter(r.left_on_bench / most_missed if most_missed else 0, r.left_on_bench | fmt2, "bad") }}</td>
         <td class="num">{{ r.perfect_weeks }} of {{ r.weeks }}</td>
       </tr>
       {% endfor %}
@@ -156,7 +156,7 @@
   {{ ui.section_head("Best pickups", how="pickups") }}
   <p class="note">Waiver and free-agent adds ranked by points scored in the new team's starting lineup since the move.</p>
   <div class="table-scroll">
-  <table class="data-table">
+  <table class="data-table sortable">
     <thead><tr><th>Player</th><th class="num">Points</th><th class="num">Starts</th><th>Team</th><th>Added</th></tr></thead>
     <tbody>
       {% for a in acq.pickups if a.player.points > 0 %}{% if loop.index <= 10 %}
@@ -165,7 +165,7 @@
         <td class="num"><strong>{{ a.player.points | fmt2 }}</strong></td>
         <td class="num">{{ a.starts }}</td>
         {{ ui.team_cell(teams[a.roster_id]) }}
-        <td>Wk {{ a.week }} &middot; {% if a.move_type == "waiver" %}waiver{% if a.faab %} (${{ a.faab }}){% endif %}{% else %}free agent{% endif %}</td>
+        <td data-sort="{{ a.week }}">Wk {{ a.week }} &middot; {% if a.move_type == "waiver" %}waiver{% if a.faab %} (${{ a.faab }}){% endif %}{% else %}free agent{% endif %}</td>
       </tr>
       {% endif %}{% endfor %}
     </tbody>

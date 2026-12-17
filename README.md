@@ -64,6 +64,12 @@ refreshes at most once a day, per Sleeper's guidance.
   (`localStorage`), carries over to past seasons (roster ids are stable
   across renewals), and is the fallback team for the trade calculator and
   the season chart. Needs JS; without it the menu stays hidden.
+- **Sortable tables** -- tap a column header in the rankings, position
+  ranks, lineup, season board, playoff odds, pickups, draft, projected
+  lineups, player values and FAAB tables to sort by it; tap again to
+  reverse, a third time for the original order. Blank cells (a new team's
+  rank change, a player with no games yet) always sort last. Without JS
+  the tables keep their built order.
 
 ## Tuning the power rankings
 

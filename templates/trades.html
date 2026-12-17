@@ -81,7 +81,7 @@
   <h2>Projected lineups</h2>
   <p class="note">Each team's best starting lineup from its current roster, in projected points per week, with its rank at each position (#1 = most). Flex starters count at their own position. A team ranked low at a position is a natural buyer there.</p>
   <div class="table-scroll">
-  <table class="data-table">
+  <table class="data-table sortable">
     <thead><tr><th>Team</th><th class="num">Lineup</th>{% for pos in positions %}<th class="num">{{ pos }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for entry in strength_rows %}
@@ -106,8 +106,8 @@
   <details class="fold">
     <summary>{{ group.position }} <span class="summary-aside">replacement level {{ group.replacement | fmt2 }}</span></summary>
     <div class="table-scroll">
-    <table class="data-table">
-      <thead><tr><th class="num">#</th><th>Player</th><th class="num">Value</th><th class="num">Proj.</th>{% if values.horizon %}<th class="num">Avail.</th>{% endif %}<th class="num">Scored</th><th>Team</th></tr></thead>
+    <table class="data-table sortable">
+      <thead><tr><th class="num" data-sort-asc>#</th><th>Player</th><th class="num">Value</th><th class="num">Proj.</th>{% if values.horizon %}<th class="num">Avail.</th>{% endif %}<th class="num">Scored</th><th>Team</th></tr></thead>
       <tbody>
         {% for pv in group.rows %}
         <tr data-roster="{{ pv.roster_id }}">
@@ -116,7 +116,8 @@
           <td class="num"><strong>{{ pv.value | fmt2 }}</strong></td>
           <td class="num">{{ pv.projection | fmt2 }}</td>
           {% if values.horizon %}<td class="num">{{ "%g" | format(pv.weeks_available) }}</td>{% endif %}
-          <td class="num">{% if pv.games %}{{ pv.ppg | fmt2 }} <span class="note-inline">in {{ pv.games }}</span>{% else %}&mdash;{% endif %}</td>
+          {#- No games yet: blank, so he sorts last either way. #}
+          <td class="num" data-sort="{{ pv.ppg if pv.games }}">{% if pv.games %}{{ pv.ppg | fmt2 }} <span class="note-inline">in {{ pv.games }}</span>{% else %}&mdash;{% endif %}</td>
           <td>{{ ui.team_inline(teams[pv.roster_id]) }}</td>
         </tr>
         {% endfor %}

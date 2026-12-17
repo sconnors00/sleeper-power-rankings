@@ -404,3 +404,43 @@ fn team_rows_are_tagged_for_the_my_team_highlight() {
         );
     }
 }
+
+#[test]
+fn tables_opt_into_column_sorting() {
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let mut season = fixture_season(data.path());
+    // A team new this week has no movement: its cell sorts blank, i.e. last.
+    season.weeks.last_mut().unwrap().power_rankings[0].movement = None;
+    render(&season, out.path());
+
+    let week = read(&out.path().join("weeks/week-5.html"));
+    let start = week.find("<section id=\"power\">").unwrap();
+    let rankings = &week[start..start + week[start..].find("</table>").unwrap()];
+    assert!(rankings.contains("<table class=\"data-table sortable\">"));
+    // rank movement sorts by number, not by the arrows it displays
+    let movement: Vec<&str> = rankings
+        .split("<td class=\"num\" data-sort=\"")
+        .skip(1)
+        .step_by(3)
+        .map(|rest| &rest[..rest.find('"').unwrap()])
+        .collect();
+    assert_eq!(movement.len(), season.teams.len());
+    assert_eq!(movement[0], "");
+    assert!(movement[1..].iter().all(|m| m.parse::<i64>().is_ok()));
+    // missed lineup points sort by number, not "Perfect"
+    assert!(week.contains("<table class=\"data-table table-stack sortable\">"));
+    assert!(week.contains("data-label=\"Missed\" data-sort=\""));
+    // roster moves are a list of names per team, not something to sort
+    let moves = &week[week.find("<h2>Roster moves</h2>").unwrap()..];
+    assert!(!moves[..moves.find("</table>").unwrap()].contains("sortable"));
+
+    let season_html = read(&out.path().join("season.html"));
+    assert!(
+        season_html
+            .matches("<table class=\"data-table sortable\">")
+            .count()
+            >= 3
+    );
+    assert!(season_html.contains("<td class=\"num\" data-sort=\""));
+}

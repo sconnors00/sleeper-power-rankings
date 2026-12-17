@@ -172,6 +172,83 @@ var FFPR_MY_TEAM = (function () {
   return { load: load };
 })();
 
+// Sortable tables: every table.sortable gets header buttons. Each click cycles
+// a column through descending (ascending for text, and for a th marked
+// data-sort-asc, where lower is better), the reverse, and back to the built
+// order. Numbers sort as numbers ($, %, #, +/- and <0.1% included); a cell's
+// data-sort, when present, is the number to sort by instead ("" for none);
+// team cells sort by the team's name. Blanks always sort last. Without JS the
+// tables keep their built order.
+(function () {
+  "use strict";
+
+  function cellValue(cell) {
+    if (!cell) return null;
+    var raw = cell.getAttribute("data-sort");
+    if (raw !== null) {
+      var n = parseFloat(raw);
+      return isNaN(n) ? null : n;
+    }
+    var name = cell.querySelector(".team-name");
+    var text = (name || cell).textContent.replace(/\s+/g, " ").trim();
+    if (name) return text.toLowerCase();
+    if (!text || text === "-" || text === "\u2014") return null;
+    var m = /^[<>$#+]*(-?\d[\d,]*(?:\.\d+)?)/.exec(text.replace("\u2212", "-"));
+    return m ? parseFloat(m[1].replace(/,/g, "")) : text.toLowerCase();
+  }
+
+  function makeSortable(table) {
+    var tbody = table.tBodies[0];
+    var headRow = table.tHead && table.tHead.rows[0];
+    if (!tbody || !headRow) return;
+    var original = Array.prototype.slice.call(tbody.rows);
+    var state = { col: -1, step: 0 };
+
+    Array.prototype.forEach.call(headRow.cells, function (th, col) {
+      if (!th.textContent.trim()) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sort-btn";
+      while (th.firstChild) btn.appendChild(th.firstChild);
+      th.appendChild(btn);
+      btn.addEventListener("click", function () {
+        var values = original.map(function (row) { return cellValue(row.cells[col]); });
+        var numeric = values.every(function (v) { return v === null || typeof v === "number"; });
+        var ascFirst = !numeric || th.hasAttribute("data-sort-asc");
+        state.step = state.col === col ? (state.step + 1) % 3 : 1;
+        state.col = col;
+        var ascending = (state.step === 1) === ascFirst;
+
+        var order = original.map(function (row, i) { return i; });
+        if (state.step !== 0) {
+          order.sort(function (a, b) {
+            var x = values[a], y = values[b];
+            if (x === null || y === null) {
+              // blanks always last, whichever way the column is sorted
+              return x === y ? a - b : x === null ? 1 : -1;
+            }
+            var c = numeric ? x - y : String(x).localeCompare(String(y));
+            return c ? (ascending ? c : -c) : a - b;
+          });
+        }
+        order.forEach(function (i) { tbody.appendChild(original[i]); });
+
+        Array.prototype.forEach.call(headRow.cells, function (other) {
+          other.removeAttribute("aria-sort");
+        });
+        if (state.step !== 0) th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+        // Row markers that only mean something in the built order (the
+        // playoff cut line) are hidden while the table is re-sorted.
+        table.classList.toggle("is-sorted", state.step !== 0);
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    Array.prototype.forEach.call(document.querySelectorAll("table.sortable"), makeSortable);
+  });
+})();
+
 // Charts (week and season pages). Colors come from the CSS tokens in
 // style.css, so they follow the theme; every chart is redrawn when it changes.
 // Each renderer's key is a canvas id from the ui.chart macro in _macros.html.

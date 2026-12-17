@@ -4,7 +4,7 @@
 {% block title %}Draft grades &middot; {{ league_name }}{% endblock %}
 {% macro pick_table(rows, tone) -%}
 <div class="table-scroll">
-<table class="data-table">
+<table class="data-table sortable">
   <thead><tr><th>Player</th><th class="num">Surplus</th><th class="num">Paid</th><th class="num">Value</th><th>Pos</th><th>Team</th></tr></thead>
   <tbody>
     {% for g in rows %}
