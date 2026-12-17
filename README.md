@@ -32,7 +32,7 @@ that order of precedence: `--league` > env var > `config.toml`).
 
 ```bash
 ffpr build              # build site/ through the latest completed week
-ffpr build --through 8  # build only through week 8
+ffpr build --through 8  # build only through week 8 (or the last played week, if earlier)
 ffpr build --provisional  # also include the in-progress week (excluded from rankings)
 ffpr serve              # preview at http://localhost:8000
 ffpr blurb              # print a chat-ready recap of the latest week

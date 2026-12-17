@@ -202,18 +202,20 @@ pub fn build_season(
         playoff_week_start - 1
     };
 
-    let through_week = match through_override {
-        Some(week) => week.min(playoff_week_start - 1),
-        None => find_through_week(
-            client,
-            league_id,
-            &season,
-            &roster_ids,
-            start_week,
-            playoff_week_start,
-            is_current,
-        )?,
-    };
+    // --through caps the search for the last played week rather than replacing
+    // it: a week past the last one played would otherwise be ranked as a
+    // league-wide 0-0 tie.
+    let truncated = through_override.is_some_and(|week| week < start_week);
+    let search_from = through_override.map_or(start_week, |week| week.min(start_week));
+    let through_week = find_through_week(
+        client,
+        league_id,
+        &season,
+        &roster_ids,
+        search_from,
+        playoff_week_start,
+        is_current,
+    )?;
 
     // Only a finished season is immutable: a week in the current season keeps
     // changing after its games end (waiver claims processed midweek, stat
@@ -243,7 +245,9 @@ pub fn build_season(
         settings.form_window,
         Some(&league.roster_positions),
     );
-    if let Some(last) = week_summaries.last_mut() {
+    // rosters.settings holds the record as of today, so it only matches the
+    // last ranked week when the build wasn't cut short with --through.
+    if let Some(last) = week_summaries.last_mut().filter(|_| !truncated) {
         apply_official_records(&mut last.power_rankings, &rosters_by_id);
     }
     let season_board = build_season_board(&week_summaries, &teams);
