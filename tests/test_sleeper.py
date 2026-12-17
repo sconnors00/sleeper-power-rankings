@@ -92,3 +92,25 @@ def test_historical_transactions_still_served_from_cache(client, tmp_path):
     calls = _stub_fetch(client, [])
     assert client.get_transactions("L1", "2024", 1, completed=True) == cached
     assert not calls
+
+
+def test_unknown_league_is_a_clear_error_and_not_cached(client, tmp_path):
+    from ffpr.sleeper import LeagueNotFoundError
+
+    _stub_fetch(client, None)  # what Sleeper returns for a league id it doesn't know
+    with pytest.raises(LeagueNotFoundError, match="no league with id 123"):
+        client.get_league("123")
+    assert not (tmp_path / "leagues" / "123.json").exists()
+
+
+def test_league_404_is_a_league_not_found_error(tmp_path):
+    import httpx
+
+    from ffpr.sleeper import LeagueNotFoundError
+
+    transport = httpx.MockTransport(lambda request: httpx.Response(404, text="null"))
+    with SleeperClient(tmp_path) as c:
+        c._client = httpx.Client(base_url="https://api.sleeper.app/v1", transport=transport)
+        with pytest.raises(LeagueNotFoundError, match="no league with id 999"):
+            c.get_league("999")
+    assert not (tmp_path / "leagues" / "999.json").exists()

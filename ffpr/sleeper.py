@@ -18,6 +18,10 @@ class SleeperError(RuntimeError):
     pass
 
 
+class LeagueNotFoundError(SleeperError):
+    """Sleeper doesn't know the league id."""
+
+
 def week_has_scores(raw: list[dict[str, Any]]) -> bool:
     """True once any roster has scored in a week.
 
@@ -102,7 +106,20 @@ class SleeperClient:
         cache_dir = self.data_dir / "leagues"
         cache_dir.mkdir(parents=True, exist_ok=True)
         cache_file = cache_dir / f"{league_id}.json"
-        return self._fetch_with_fallback_cache(f"/league/{league_id}", cache_file)
+        missing = LeagueNotFoundError(f"Sleeper has no league with id {league_id}.")
+        try:
+            league = self._fetch_with_fallback_cache(
+                f"/league/{league_id}", cache_file, lambda data: data is not None
+            )
+        except SleeperError as exc:
+            # Sleeper answers an unknown league id with a 404 (body: null).
+            cause = exc.__cause__
+            if isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code == 404:
+                raise missing from exc
+            raise
+        if league is None:
+            raise missing
+        return league
 
     def get_rosters(self, league_id: str, season: str) -> list[dict[str, Any]]:
         cache_file = self._raw_dir(season) / "rosters.json"

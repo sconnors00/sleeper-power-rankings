@@ -166,3 +166,61 @@ def test_serve_explains_a_port_in_use(site_dir, monkeypatch):
     assert "port 8000 is already in use" in result.output
     assert "--port 8001" in result.output
     assert site_dir == []
+
+
+class UnreachableClient:
+    """A SleeperClient whose every fetch fails the way the real one does
+    offline with nothing cached."""
+
+    def __init__(self, data_dir, error):
+        self.error = error
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def get_state(self):
+        raise self.error
+
+
+@pytest.mark.parametrize("command", [["build"], ["blurb"]])
+def test_sleeper_failures_exit_with_a_message_not_a_traceback(command, monkeypatch):
+    from typer.testing import CliRunner
+
+    import ffpr.cli as cli
+    from ffpr.cli import app
+
+    monkeypatch.setattr(
+        cli,
+        "SleeperClient",
+        lambda data_dir: UnreachableClient(data_dir, SleeperError("GET /state/nfl failed")),
+    )
+    result = CliRunner().invoke(app, [*command, "--league", "1"])
+    assert result.exit_code == 1
+    assert "Error: GET /state/nfl failed" in result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert "Check the league id" not in result.output
+
+
+def test_unknown_league_points_at_where_the_id_came_from(monkeypatch):
+    from typer.testing import CliRunner
+
+    import ffpr.cli as cli
+    from ffpr.cli import app
+    from ffpr.sleeper import LeagueNotFoundError
+
+    monkeypatch.setattr(
+        cli,
+        "SleeperClient",
+        lambda data_dir: UnreachableClient(
+            data_dir, LeagueNotFoundError("Sleeper has no league with id 1.")
+        ),
+    )
+    result = CliRunner().invoke(app, ["build", "--league", "1"])
+    assert result.exit_code == 1
+    assert "Sleeper has no league with id 1." in result.output
+    assert "Check the league id given by --league, SLEEPER_LEAGUE_ID or config.toml." in (
+        result.output
+    )

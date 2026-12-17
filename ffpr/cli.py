@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import functools
 import http.server
 import os
 import tomllib
 import webbrowser
+from collections.abc import Iterator
 from pathlib import Path
 
 import httpx
@@ -34,7 +36,7 @@ from ffpr.compute import (
     simulate_playoff_odds,
 )
 from ffpr.models import PreseasonRow, SeasonSummary
-from ffpr.sleeper import SleeperClient, SleeperError
+from ffpr.sleeper import LeagueNotFoundError, SleeperClient, SleeperError
 
 app = typer.Typer(help="Sleeper fantasy football power rankings static site generator.")
 
@@ -56,6 +58,22 @@ def resolve_league_id(league_override: str | None, config: dict) -> str:
             "No league id. Pass --league, set SLEEPER_LEAGUE_ID, or set league_id in config.toml."
         )
     return league_id
+
+
+@contextlib.contextmanager
+def _sleeper_errors_exit_cleanly() -> Iterator[None]:
+    """Turn a failed or impossible Sleeper fetch into a one-line error and
+    exit status 1, instead of a traceback."""
+    try:
+        yield
+    except (SleeperError, httpx.HTTPError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        if isinstance(exc, LeagueNotFoundError):
+            typer.echo(
+                "Check the league id given by --league, SLEEPER_LEAGUE_ID or config.toml.",
+                err=True,
+            )
+        raise typer.Exit(1) from exc
 
 
 def _find_through_week(
@@ -380,7 +398,7 @@ def build(
     form_window = config.get("form", {}).get("window", DEFAULT_FORM_WINDOW)
     site_url = config.get("site_url", "")
 
-    with SleeperClient(DATA_DIR) as client:
+    with _sleeper_errors_exit_cleanly(), SleeperClient(DATA_DIR) as client:
         season_summary = _build_season_summary(
             client, league_id, season, through, provisional, weights, form_window
         )
@@ -469,7 +487,7 @@ def blurb(
     form_window = config.get("form", {}).get("window", DEFAULT_FORM_WINDOW)
     site_url = config.get("site_url", "")
 
-    with SleeperClient(DATA_DIR) as client:
+    with _sleeper_errors_exit_cleanly(), SleeperClient(DATA_DIR) as client:
         season_summary = _build_season_summary(
             client, league_id, season, week, False, weights, form_window
         )

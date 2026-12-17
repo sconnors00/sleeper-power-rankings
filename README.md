@@ -41,6 +41,10 @@ uv run ffpr blurb              # print a chat-ready recap of the latest week
 
 Every command accepts `--league <id>` and `--season <year>` overrides.
 
+If Sleeper can't be reached (and nothing is cached), or doesn't recognise
+the league id, `build` and `blurb` print a one-line error and exit with
+status 1 rather than a traceback.
+
 Raw Sleeper API responses are cached under `data/<season>/raw/` (gitignored)
 so builds work offline once cached. Weeks of a finished season are served
 from the cache and never refetched; every week of the current season, plus
