@@ -51,6 +51,13 @@ back to the cache when the network is unavailable, so builds work offline
 once cached. The `data/players_nfl.json` cache (the ~13 MB player map)
 refreshes at most once a day, per Sleeper's guidance.
 
+## Getting around the site
+
+- **Previous / next week** -- every week page (Preseason and Season recap
+  included) has links to the weeks either side, and the left/right arrow
+  keys follow them (unless a wide table you just clicked would scroll
+  instead). The week picker opens on the page you're on.
+
 ## Tuning the power rankings
 
 Weights and the "form" (recent performance) window live in `config.toml`:

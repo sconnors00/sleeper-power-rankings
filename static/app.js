@@ -94,6 +94,37 @@ var FFPR_UTIL = (function () {
   });
 })();
 
+// Week pages: the left and right arrow keys follow the pager's rel=prev/next
+// links. Only when nothing in particular has the keys -- not while typing or
+// picking, with a modifier held, or when the arrows would scroll something
+// sideways (a wide table, the nav on a phone) that was last clicked or has
+// focus. Without JS the pager links still work.
+(function () {
+  "use strict";
+  var lastPointed = null;
+
+  function scrollsSideways(el) {
+    for (; el && el.nodeType === 1 && el !== document.body; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 1) {
+        var overflow = getComputedStyle(el).overflowX;
+        if (overflow === "auto" || overflow === "scroll") return true;
+      }
+    }
+    return false;
+  }
+
+  document.addEventListener("pointerdown", function (e) { lastPointed = e.target; }, true);
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY|CANVAS)$/.test(t.tagName))) return;
+    if (scrollsSideways(t) || scrollsSideways(lastPointed)) return;
+    var link = document.querySelector(".pager a[rel=" + (e.key === "ArrowLeft" ? "prev" : "next") + "]");
+    if (link) window.location.href = link.href;
+  });
+})();
+
 // Charts (week and season pages). Colors come from the CSS tokens in
 // style.css, so they follow the theme; every chart is redrawn when it changes.
 // Each renderer's key is a canvas id from the ui.chart macro in _macros.html.
