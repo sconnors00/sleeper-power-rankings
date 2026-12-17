@@ -154,11 +154,12 @@ class GameRecord:
 
 @dataclass
 class SeasonRecords:
-    highest_team_score: tuple[list[int], int, float]  # (roster_ids, week, score)
-    lowest_team_score: tuple[list[int], int, float]
-    highest_starter: tuple[list[tuple[int, PlayerScore]], int]  # (roster/player pairs, week)
-    lowest_starter: tuple[list[tuple[int, PlayerScore]], int]
-    highest_bench_player: tuple[list[tuple[int, PlayerScore]], int]
+    # Every entry tied at the record, with a parallel list of the week each came in.
+    highest_team_score: tuple[list[int], list[int], float]  # (roster_ids, weeks, score)
+    lowest_team_score: tuple[list[int], list[int], float]
+    highest_starter: tuple[list[tuple[int, PlayerScore]], list[int]]  # (roster/player, weeks)
+    lowest_starter: tuple[list[tuple[int, PlayerScore]], list[int]]
+    highest_bench_player: tuple[list[tuple[int, PlayerScore]], list[int]]
     closest_games: list[GameRecord]  # every game tied at the season's smallest margin
     biggest_blowouts: list[GameRecord]  # every game tied at the season's largest margin
 

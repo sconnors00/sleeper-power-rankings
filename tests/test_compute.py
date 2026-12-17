@@ -395,6 +395,14 @@ def test_build_season_board_records_span_full_season(rosters, matchups_week5, pl
     assert records.highest_team_score[2] == max(all_team_points)
     assert records.lowest_team_score[2] == min(all_team_points)
 
+    # Week 6 repeats week 5, so every record is a tie across the two weeks:
+    # each entry has to keep its own week, not the last tie's.
+    for ids, wks, _ in (records.highest_team_score, records.lowest_team_score):
+        assert len(ids) == len(wks) == 2 and ids[0] == ids[1] and wks == [5, 6]
+    for pairs, wks in (records.highest_starter, records.lowest_starter):
+        assert len(pairs) == len(wks) and sorted(set(wks)) == [5, 6]
+        assert wks.count(5) == wks.count(6)
+
     # every closest/blowout game record actually has that season's margin
     assert all(g.margin == records.closest_games[0].margin for g in records.closest_games)
     assert all(g.margin == records.biggest_blowouts[0].margin for g in records.biggest_blowouts)

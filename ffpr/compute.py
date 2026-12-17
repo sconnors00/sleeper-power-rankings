@@ -972,13 +972,15 @@ def build_season_board(weeks: list[WeekSummary], teams: dict[int, Team]) -> Seas
     bench_totals: dict[int, float] = dict.fromkeys(teams, 0.0)
     scores_by_roster: dict[int, dict[int, float]] = {rid: {} for rid in teams}
 
-    highest_team: tuple[list[int], int, float] = ([], 0, float("-inf"))
-    lowest_team: tuple[list[int], int, float] = ([], 0, float("inf"))
-    highest_starter: tuple[list[tuple[int, PlayerScore]], int] = ([], 0)
+    # Records keep every entry tied at the best value, each with its own week:
+    # ties across weeks (several starters on 0.0, say) happened in different weeks.
+    highest_team: tuple[list[int], list[int], float] = ([], [], float("-inf"))
+    lowest_team: tuple[list[int], list[int], float] = ([], [], float("inf"))
+    highest_starter: tuple[list[tuple[int, PlayerScore]], list[int]] = ([], [])
     highest_starter_pts = float("-inf")
-    lowest_starter: tuple[list[tuple[int, PlayerScore]], int] = ([], 0)
+    lowest_starter: tuple[list[tuple[int, PlayerScore]], list[int]] = ([], [])
     lowest_starter_pts = float("inf")
-    highest_bench: tuple[list[tuple[int, PlayerScore]], int] = ([], 0)
+    highest_bench: tuple[list[tuple[int, PlayerScore]], list[int]] = ([], [])
     highest_bench_pts = float("-inf")
     closest_games: list[GameRecord] = []
     closest_margin = float("inf")
@@ -1032,31 +1034,36 @@ def build_season_board(weeks: list[WeekSummary], teams: dict[int, Team]) -> Seas
                     pf_against_totals[m.roster_id] += opp.team_points
 
             if m.team_points > highest_team[2]:
-                highest_team = ([m.roster_id], wk.week, m.team_points)
+                highest_team = ([m.roster_id], [wk.week], m.team_points)
             elif m.team_points == highest_team[2]:
-                highest_team = (highest_team[0] + [m.roster_id], wk.week, m.team_points)
+                highest_team[0].append(m.roster_id)
+                highest_team[1].append(wk.week)
             if m.team_points < lowest_team[2]:
-                lowest_team = ([m.roster_id], wk.week, m.team_points)
+                lowest_team = ([m.roster_id], [wk.week], m.team_points)
             elif m.team_points == lowest_team[2]:
-                lowest_team = (lowest_team[0] + [m.roster_id], wk.week, m.team_points)
+                lowest_team[0].append(m.roster_id)
+                lowest_team[1].append(wk.week)
 
             for p in m.starters:
                 if p.points > highest_starter_pts:
                     highest_starter_pts = p.points
-                    highest_starter = ([(m.roster_id, p)], wk.week)
+                    highest_starter = ([(m.roster_id, p)], [wk.week])
                 elif p.points == highest_starter_pts:
-                    highest_starter = (highest_starter[0] + [(m.roster_id, p)], wk.week)
+                    highest_starter[0].append((m.roster_id, p))
+                    highest_starter[1].append(wk.week)
                 if p.points < lowest_starter_pts:
                     lowest_starter_pts = p.points
-                    lowest_starter = ([(m.roster_id, p)], wk.week)
+                    lowest_starter = ([(m.roster_id, p)], [wk.week])
                 elif p.points == lowest_starter_pts:
-                    lowest_starter = (lowest_starter[0] + [(m.roster_id, p)], wk.week)
+                    lowest_starter[0].append((m.roster_id, p))
+                    lowest_starter[1].append(wk.week)
             for p in m.bench:
                 if p.points > highest_bench_pts:
                     highest_bench_pts = p.points
-                    highest_bench = ([(m.roster_id, p)], wk.week)
+                    highest_bench = ([(m.roster_id, p)], [wk.week])
                 elif p.points == highest_bench_pts:
-                    highest_bench = (highest_bench[0] + [(m.roster_id, p)], wk.week)
+                    highest_bench[0].append((m.roster_id, p))
+                    highest_bench[1].append(wk.week)
 
     pf_leaderboard: list[PFLeaderboardRow] = []
     for rid in teams:
@@ -1082,7 +1089,7 @@ def build_season_board(weeks: list[WeekSummary], teams: dict[int, Team]) -> Seas
 
     records = SeasonRecords(
         highest_team_score=highest_team,
-        lowest_team_score=lowest_team if weeks else ([], 0, 0.0),
+        lowest_team_score=lowest_team if weeks else ([], [], 0.0),
         highest_starter=highest_starter,
         lowest_starter=lowest_starter,
         highest_bench_player=highest_bench,
