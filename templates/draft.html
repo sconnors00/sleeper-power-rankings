@@ -42,7 +42,7 @@
     <thead><tr><th>Player</th><th>Pos</th><th>Team</th><th>Paid</th><th>Value</th><th>Surplus</th></tr></thead>
     <tbody>
       {% for g in draft.steals %}
-      <tr>
+      <tr data-roster="{{ g.roster_id }}">
         <td>{{ g.player.name }}</td>
         <td>{{ g.player.position }}</td>
         <td class="team-cell"><span class="team-swatch" style="background:{{ teams[g.roster_id].color }}"></span>{{ teams[g.roster_id].name }}</td>
@@ -63,7 +63,7 @@
     <thead><tr><th>Player</th><th>Pos</th><th>Team</th><th>Paid</th><th>Value</th><th>Surplus</th></tr></thead>
     <tbody>
       {% for g in draft.overpays %}
-      <tr>
+      <tr data-roster="{{ g.roster_id }}">
         <td>{{ g.player.name }}</td>
         <td>{{ g.player.position }}</td>
         <td class="team-cell"><span class="team-swatch" style="background:{{ teams[g.roster_id].color }}"></span>{{ teams[g.roster_id].name }}</td>

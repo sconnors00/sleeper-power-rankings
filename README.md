@@ -54,6 +54,13 @@ day, per Sleeper's guidance.
 - **Previous / next week** -- every week page (Preseason and Season recap
   included) ends with links to the weeks either side, and the left/right
   arrow keys do the same. The week picker opens on the page you're on.
+- **My team** -- pick your team from the "My team" menu in the header and
+  its row is highlighted in every per-team table (rankings, position ranks,
+  lineups, roster moves, season board, playoff odds, draft, trades, FAAB).
+  The choice is remembered in the browser (`localStorage`), carries over to
+  past seasons (roster ids are stable across renewals), and preselects your
+  side of the trade calculator. Needs JS; without it the tables are just
+  unhighlighted.
 
 ## Tuning the power rankings
 

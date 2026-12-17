@@ -846,7 +846,8 @@
     if (!readHash()) {
       var saved = null;
       try {
-        saved = window.localStorage.getItem(STORE_KEY);
+        // Last team used here, else the team picked as "My team" in the nav.
+        saved = window.localStorage.getItem(STORE_KEY) || window.localStorage.getItem("ffpr-my-team");
       } catch (e) {
         saved = null;
       }
@@ -874,5 +875,68 @@
       e.key === "ArrowLeft" ? ".week-pager a[rel=prev]" : ".week-pager a[rel=next]"
     );
     if (link) window.location.href = link.href;
+  });
+})();
+
+// "My team": pick a team once (remembered in localStorage) and its row is
+// highlighted in every table that has one row per team (tr[data-roster]).
+// Roster ids are stable across a league's seasons, so the pick carries over
+// to past seasons' pages too. Without JS the tables are simply unhighlighted.
+(function () {
+  "use strict";
+  var DATA = window.FFPR;
+  var MY_TEAM_KEY = "ffpr-my-team";
+  if (!DATA || !DATA.teams) return;
+
+  function load() {
+    try {
+      return window.localStorage.getItem(MY_TEAM_KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  function save(rid) {
+    try {
+      if (rid) window.localStorage.setItem(MY_TEAM_KEY, rid);
+      else window.localStorage.removeItem(MY_TEAM_KEY);
+    } catch (e) {
+      // private browsing or blocked storage: highlight for this page only
+    }
+  }
+  function highlight(rid) {
+    var rows = document.querySelectorAll("tr[data-roster]");
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle("my-team", rows[i].getAttribute("data-roster") === rid);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var nav = document.querySelector(".site-nav");
+    if (!nav) return;
+    var select = document.createElement("select");
+    select.className = "week-picker my-team-picker";
+    select.setAttribute("aria-label", "Highlight my team");
+    var blank = document.createElement("option");
+    blank.value = "";
+    blank.textContent = "My team\u2026";
+    select.appendChild(blank);
+    Object.keys(DATA.teams)
+      .sort(function (a, b) { return DATA.teams[a].name.localeCompare(DATA.teams[b].name); })
+      .forEach(function (rid) {
+        var opt = document.createElement("option");
+        opt.value = rid;
+        opt.textContent = DATA.teams[rid].name;
+        select.appendChild(opt);
+      });
+
+    var saved = load();
+    if (!DATA.teams[saved]) saved = "";
+    select.value = saved;
+    highlight(saved);
+    select.addEventListener("change", function () {
+      save(select.value);
+      highlight(select.value);
+    });
+    nav.insertBefore(select, nav.querySelector(".week-picker"));
   });
 })();

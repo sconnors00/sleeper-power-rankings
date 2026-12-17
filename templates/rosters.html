@@ -13,7 +13,7 @@
     <thead><tr><th>Team</th><th>Remaining</th><th>Spent</th><th>Winning bids</th></tr></thead>
     <tbody>
       {% for t in report.teams | sort(attribute="faab_remaining", reverse=True) %}
-      <tr>
+      <tr data-roster="{{ t.roster_id }}">
         <td class="team-cell"><span class="team-swatch" style="background:{{ teams[t.roster_id].color }}"></span><a href="#team-{{ t.roster_id }}">{{ teams[t.roster_id].name }}</a></td>
         <td><strong>${{ t.faab_remaining }}</strong></td>
         <td>${{ t.faab_used }}</td>

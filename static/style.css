@@ -393,3 +393,8 @@ section h3 { font-size: 1rem; margin: 1.25rem 0 0.25rem; }
   border-radius: 6px;
   background: var(--surface);
 }
+
+/* "My team" highlight (static/app.js) */
+.my-team-picker ~ .week-picker { margin-left: 0; }
+tr.my-team td { background: color-mix(in srgb, var(--link) 12%, transparent); }
+tr.my-team td:first-child { box-shadow: inset 3px 0 0 var(--link); }

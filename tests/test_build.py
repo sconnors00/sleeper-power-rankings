@@ -675,3 +675,22 @@ def test_week_pages_link_to_neighbouring_weeks(
     season_html = (out / "season.html").read_text()
     assert "week-pager" not in season_html
     assert " selected>Week" not in season_html
+
+
+def test_team_rows_are_tagged_for_the_my_team_highlight(
+    tmp_path, rosters, users, matchups_week5, transactions_week5, players, league
+):
+    season = _make_season(rosters, users, matchups_week5, transactions_week5, players, league)
+    out = tmp_path / "site"
+    render_site(season, out)
+    roster_ids = {str(r["roster_id"]) for r in rosters}
+
+    week = (out / "weeks" / "week-5.html").read_text()
+    rankings = week.split('class="rankings-table"')[1].split("</table>")[0]
+    assert set(re.findall(r'<tr data-roster="(\d+)">', rankings)) == roster_ids
+
+    season_html = (out / "season.html").read_text()
+    tagged = re.findall(r'<tr data-roster="(\d+)">', season_html)
+    assert set(tagged) <= roster_ids
+    # the points-for leaderboard alone has a row per team
+    assert len(tagged) >= len(roster_ids)

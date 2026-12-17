@@ -13,7 +13,7 @@
     <thead><tr><th>Team</th><th>Record</th><th>Proj. wins</th><th>Playoffs</th>{% if season.playoff_byes %}<th>Bye</th>{% endif %}<th>#1 seed</th></tr></thead>
     <tbody>
       {% for r in season.playoff_odds %}
-      <tr>
+      <tr data-roster="{{ r.roster_id }}">
         <td class="team-cell"><span class="team-swatch" style="background:{{ teams[r.roster_id].color }}"></span>{{ teams[r.roster_id].name }}</td>
         <td>{{ r.record }}</td>
         <td>{{ "%.1f" | format(r.projected_wins) }}</td>
@@ -53,7 +53,7 @@
     <thead><tr><th>Team</th><th>Weeks as top scorer</th></tr></thead>
     <tbody>
       {% for rid, count in board.crown_counts.items() | sort(attribute="1", reverse=True) %}
-      <tr><td>{{ teams[rid].name }}</td><td>{{ count }}</td></tr>
+      <tr data-roster="{{ rid }}"><td>{{ teams[rid].name }}</td><td>{{ count }}</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -67,7 +67,7 @@
     <thead><tr><th>Team</th><th>PF</th><th>Avg</th><th>Best week</th><th>Worst week</th></tr></thead>
     <tbody>
       {% for row in board.pf_leaderboard %}
-      <tr>
+      <tr data-roster="{{ row.roster_id }}">
         <td>{{ teams[row.roster_id].name }}</td>
         <td>{{ row.pf | fmt2 }}</td>
         <td>{{ row.avg | fmt2 }}</td>
@@ -134,7 +134,7 @@
     <thead><tr><th>#</th><th>Team</th><th>Efficiency</th><th>Missed points</th><th>Perfect weeks</th></tr></thead>
     <tbody>
       {% for r in board.lineup_leaderboard %}
-      <tr>
+      <tr data-roster="{{ r.roster_id }}">
         <td>{{ loop.index }}</td>
         <td class="team-cell"><span class="team-swatch" style="background:{{ teams[r.roster_id].color }}"></span>{{ teams[r.roster_id].name }}</td>
         <td>{{ "%.1f" | format(r.efficiency * 100) }}%</td>
@@ -158,7 +158,7 @@
     <thead><tr><th>Player</th><th>Team</th><th>Added</th><th>Starts</th><th>Points</th></tr></thead>
     <tbody>
       {% for a in acq.pickups if a.player.points > 0 %}{% if loop.index <= 10 %}
-      <tr>
+      <tr data-roster="{{ a.roster_id }}">
         <td>{{ a.player.name }} <span class="note-inline">{{ a.player.position }}</span></td>
         <td class="team-cell"><span class="team-swatch" style="background:{{ teams[a.roster_id].color }}"></span>{{ teams[a.roster_id].name }}</td>
         <td>Wk {{ a.week }} &middot; {% if a.move_type == "waiver" %}waiver{% if a.faab %} (${{ a.faab }}){% endif %}{% else %}free agent{% endif %}</td>

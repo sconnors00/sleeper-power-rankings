@@ -15,7 +15,7 @@
     </thead>
     <tbody>
       {% for entry in preseason_rows %}
-      <tr>
+      <tr data-roster="{{ entry.team.roster_id }}">
         <td>{{ entry.row.rank }}</td>
         <td>{% if entry.team.avatar_url %}<img class="team-avatar" src="{{ entry.team.avatar_url }}" alt="">{% endif %}</td>
         <td class="team-cell">
