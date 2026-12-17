@@ -35,6 +35,7 @@ uv run ffpr build              # build site/ through the latest completed week
 uv run ffpr build --through 8  # build only through week 8
 uv run ffpr build --provisional  # also include the in-progress week (excluded from rankings)
 uv run ffpr serve              # preview at http://localhost:8000
+uv run ffpr serve --open       # ...and open it in your browser (--port to change the port)
 uv run ffpr blurb              # print a chat-ready recap of the latest week
 ```
 

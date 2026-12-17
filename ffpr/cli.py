@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import functools
 import http.server
 import os
-import socketserver
 import tomllib
+import webbrowser
 from pathlib import Path
 
 import httpx
@@ -419,13 +420,34 @@ def build(
 
 
 @app.command()
-def serve(port: int = typer.Option(8000, help="Local port to serve site/ on.")) -> None:
+def serve(
+    port: int = typer.Option(8000, help="Local port to serve site/ on."),
+    open_browser: bool = typer.Option(
+        False, "--open", help="Open the site in your web browser once it's up."
+    ),
+) -> None:
     """Serve site/ at http://localhost:<port> for local preview."""
     if not SITE_DIR.exists():
         raise typer.BadParameter("site/ doesn't exist yet -- run `ffpr build` first.")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SITE_DIR))
-    with socketserver.TCPServer(("", port), handler) as httpd:
-        typer.echo(f"Serving site/ at http://localhost:{port}/ (Ctrl+C to stop)")
+    try:
+        # Threaded, so a browser holding one keep-alive connection open can't
+        # stall every other request; HTTPServer also sets SO_REUSEADDR, so a
+        # quick restart doesn't trip over the last run's socket.
+        httpd = http.server.ThreadingHTTPServer(("", port), handler)
+    except OSError as exc:
+        if exc.errno == errno.EADDRINUSE:
+            raise typer.BadParameter(
+                f"port {port} is already in use -- is another `ffpr serve` running? "
+                f"Try --port {port + 1}.",
+                param_hint="--port",
+            ) from exc
+        raise
+    url = f"http://localhost:{port}/"
+    with httpd:
+        typer.echo(f"Serving site/ at {url} (Ctrl+C to stop)")
+        if open_browser:
+            webbrowser.open(url)
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

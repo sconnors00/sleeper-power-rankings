@@ -90,3 +90,79 @@ def test_through_past_the_last_played_week_stops_at_it(
     summary = _summary(client, league, 6)
     assert summary.through_week == 3
     assert [w.week for w in summary.weeks] == [1, 2, 3]
+
+
+class FakeServer:
+    """Stands in for ThreadingHTTPServer: records how it was used and returns
+    from serve_forever at once instead of blocking."""
+
+    instances: list["FakeServer"] = []
+
+    def __init__(self, address, handler):
+        self.address, self.handler, self.served = address, handler, False
+        FakeServer.instances.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def serve_forever(self):
+        self.served = True
+
+
+@pytest.fixture
+def site_dir(tmp_path, monkeypatch):
+    import ffpr.cli as cli
+
+    site = tmp_path / "site"
+    site.mkdir()
+    monkeypatch.setattr(cli, "SITE_DIR", site)
+    FakeServer.instances = []
+    monkeypatch.setattr(cli.http.server, "ThreadingHTTPServer", FakeServer)
+    opened = []
+    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    return opened
+
+
+def test_serve_open_launches_the_browser(site_dir):
+    from typer.testing import CliRunner
+
+    from ffpr.cli import app
+
+    result = CliRunner().invoke(app, ["serve", "--port", "8123", "--open"])
+    assert result.exit_code == 0, result.output
+    assert "http://localhost:8123/" in result.output
+    assert site_dir == ["http://localhost:8123/"]
+    assert FakeServer.instances[0].address == ("", 8123)
+    assert FakeServer.instances[0].served
+
+
+def test_serve_without_open_leaves_the_browser_alone(site_dir):
+    from typer.testing import CliRunner
+
+    from ffpr.cli import app
+
+    result = CliRunner().invoke(app, ["serve"])
+    assert result.exit_code == 0, result.output
+    assert site_dir == []
+
+
+def test_serve_explains_a_port_in_use(site_dir, monkeypatch):
+    import errno
+
+    from typer.testing import CliRunner
+
+    import ffpr.cli as cli
+    from ffpr.cli import app
+
+    def busy(address, handler):
+        raise OSError(errno.EADDRINUSE, "Address already in use")
+
+    monkeypatch.setattr(cli.http.server, "ThreadingHTTPServer", busy)
+    result = CliRunner().invoke(app, ["serve", "--port", "8000"])
+    assert result.exit_code == 2
+    assert "port 8000 is already in use" in result.output
+    assert "--port 8001" in result.output
+    assert site_dir == []
