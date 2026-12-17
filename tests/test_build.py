@@ -597,3 +597,32 @@ def test_no_rosters_page_without_a_report(tmp_path, teams_only_season):
     out = tmp_path / "site"
     render_site(teams_only_season, out)
     assert not (out / "rosters.html").exists() and not (out / "rosters.json").exists()
+
+
+def test_results_call_a_tie_a_tie_and_an_unfinished_game_a_lead(
+    tmp_path, rosters, users, matchups_week5, transactions_week5, players, league
+):
+    from ffpr.compute import build_provisional_week_summary
+
+    tied = [dict(m) for m in matchups_week5]
+    pair = [m for m in tied if m["matchup_id"] == 4]
+    for m in pair:
+        m["custom_points"] = None
+        m["points"] = 150.0
+    season = _make_season(rosters, users, tied, transactions_week5, players, league)
+    rosters_by_id = {r["roster_id"]: r for r in rosters}
+    season.provisional_week_summary = build_provisional_week_summary(
+        6, matchups_week5, [], rosters_by_id, players
+    )
+    season.provisional_week = 6
+    out = tmp_path / "site"
+    render_site(season, out)
+
+    results = (out / "weeks" / "week-5.html").read_text().split("<h2>Results</h2>")[1]
+    a, b = (season.teams[m["roster_id"]].name for m in pair)
+    assert re.search(rf"{re.escape(a)} 150\.00\s+tied {re.escape(b)} 150\.00", results)
+    assert results.count(" def. ") == len(matchups_week5) // 2 - 1
+
+    live = (out / "weeks" / "week-6.html").read_text().split("<h2>Results</h2>")[1]
+    assert " def. " not in live
+    assert live.count(" leads ") == len(matchups_week5) // 2

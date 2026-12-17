@@ -198,9 +198,14 @@
   <ul class="results-list">
     {% for r in results %}
     <li>
+      {% if r.margin == 0 %}
+      {{ r.winner_team.name }} {{ r.winner_points | fmt2 }}
+      {{ "level with" if provisional else "tied" }} {{ r.loser_team.name }} {{ r.loser_points | fmt2 }}
+      {% else %}
       <strong>{{ r.winner_team.name }}</strong> {{ r.winner_points | fmt2 }}
-      def. {{ r.loser_team.name }} {{ r.loser_points | fmt2 }}
+      {{ "leads" if provisional else "def." }} {{ r.loser_team.name }} {{ r.loser_points | fmt2 }}
       <span class="margin">(by {{ r.margin | fmt2 }})</span>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>
