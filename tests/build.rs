@@ -428,6 +428,26 @@ fn tables_opt_into_column_sorting() {
     assert_eq!(movement.len(), season.teams.len());
     assert_eq!(movement[0], "");
     assert!(movement[1..].iter().all(|m| m.parse::<i64>().is_ok()));
+    // record columns sort by the record they show (ties count half)
+    let mut records = 0;
+    for cell in rankings.split("<td class=\"num\" data-sort=\"").skip(1) {
+        let (key, rest) = cell.split_once("\">").unwrap();
+        let shown = &rest[..rest.find("</td>").unwrap()];
+        let wlt: Vec<f64> = match shown.split('-').map(str::parse).collect() {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        if wlt.len() < 2 || shown.starts_with('-') {
+            continue;
+        }
+        let ties = wlt.get(2).copied().unwrap_or(0.0);
+        let expected = (wlt[0] + ties / 2.0) / wlt.iter().sum::<f64>();
+        let key: f64 = key.parse().unwrap();
+        assert!((key - expected).abs() < 1e-3, "{shown} sorted as {key}");
+        records += 1;
+    }
+    // Record and All-play record, one each per team
+    assert_eq!(records, 2 * season.teams.len());
     // missed lineup points sort by number, not "Perfect"
     assert!(week.contains("<table class=\"data-table table-stack sortable\">"));
     assert!(week.contains("data-label=\"Missed\" data-sort=\""));

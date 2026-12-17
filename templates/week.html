@@ -53,7 +53,10 @@
         <td class="num"><strong>{{ "%.3f" | format(entry.row.score) }}</strong></td>
         {#- A new team (no earlier week) has no movement: blank sorts last. #}
         <td class="num" data-sort="{{ entry.row.movement if entry.row.movement is not none }}">{{ ui.movement(entry.row.movement) }}</td>
-        <td class="num" data-sort="{{ entry.row.win_pct }}">{{ entry.row.record }}</td>
+        {#- Sort by the record shown (Sleeper's official one on the last week), counting ties as half. #}
+        {%- set wlt = entry.row.record | split("-") | map("int") | list %}
+        {%- set games = wlt | sum %}
+        <td class="num" data-sort="{{ ((wlt[0] + (wlt[2] if wlt | length > 2 else 0) / 2) / games) | round(4) if games else "" }}">{{ entry.row.record }}</td>
         <td class="num" data-sort="{{ entry.row.allplay_pct }}">{{ entry.row.allplay_record }}</td>
         <td class="num">{{ entry.week_points | fmt2 if entry.week_points is not none else "-" }}</td>
         <td class="num {{ 'up' if entry.row.luck > 0.0005 else 'down' if entry.row.luck < -0.0005 }}">{{ "%+.3f" | format(entry.row.luck) }}</td>

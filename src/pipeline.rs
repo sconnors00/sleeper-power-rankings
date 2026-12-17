@@ -205,7 +205,6 @@ pub fn build_season(
     // --through caps the search for the last played week rather than replacing
     // it: a week past the last one played would otherwise be ranked as a
     // league-wide 0-0 tie.
-    let truncated = through_override.is_some_and(|week| week < start_week);
     let search_from = through_override.map_or(start_week, |week| week.min(start_week));
     let through_week = find_through_week(
         client,
@@ -216,6 +215,23 @@ pub fn build_season(
         playoff_week_start,
         is_current,
     )?;
+    // Cut short only if --through stopped before the week a normal build would
+    // reach; only then do Sleeper's current official records not apply.
+    let truncated = match through_override {
+        Some(week) if week < start_week => {
+            through_week
+                < find_through_week(
+                    client,
+                    league_id,
+                    &season,
+                    &roster_ids,
+                    start_week,
+                    playoff_week_start,
+                    is_current,
+                )?
+        }
+        _ => false,
+    };
 
     // Only a finished season is immutable: a week in the current season keeps
     // changing after its games end (waiver claims processed midweek, stat

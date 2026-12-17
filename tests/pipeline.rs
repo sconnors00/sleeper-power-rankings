@@ -109,3 +109,16 @@ fn through_past_the_last_played_week_stops_at_it() {
     let weeks: Vec<i64> = summary.weeks.iter().map(|w| w.week).collect();
     assert_eq!(weeks, [1, 2, 3]);
 }
+
+#[test]
+fn through_at_the_last_played_week_still_shows_the_official_record() {
+    // --through 3 ranks exactly what a normal build ranks (week 4 is unplayed),
+    // so the build isn't cut short and Sleeper's official record applies.
+    let data = tempfile::tempdir().unwrap();
+    let summary = season(routes_played_through(3), data.path(), Some(3));
+    assert_eq!(summary.through_week, 3);
+    let official = official_records();
+    for row in &summary.weeks.last().unwrap().power_rankings {
+        assert_eq!(row.record, official[&row.roster_id]);
+    }
+}
