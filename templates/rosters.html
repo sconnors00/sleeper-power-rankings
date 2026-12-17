@@ -9,7 +9,7 @@
 <section id="faab">
   <h2>FAAB</h2>
   <div class="table-scroll">
-  <table class="data-table">
+  <table class="data-table sortable">
     <thead><tr><th>Team</th><th>Remaining</th><th>Spent</th><th>Winning bids</th></tr></thead>
     <tbody>
       {% for t in report.teams | sort(attribute="faab_remaining", reverse=True) %}

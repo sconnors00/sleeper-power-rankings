@@ -686,7 +686,7 @@ def test_team_rows_are_tagged_for_the_my_team_highlight(
     roster_ids = {str(r["roster_id"]) for r in rosters}
 
     week = (out / "weeks" / "week-5.html").read_text()
-    rankings = week.split('class="rankings-table"')[1].split("</table>")[0]
+    rankings = week.split('class="rankings-table')[1].split("</table>")[0]
     assert set(re.findall(r'<tr data-roster="(\d+)">', rankings)) == roster_ids
 
     season_html = (out / "season.html").read_text()
@@ -694,3 +694,27 @@ def test_team_rows_are_tagged_for_the_my_team_highlight(
     assert set(tagged) <= roster_ids
     # the points-for leaderboard alone has a row per team
     assert len(tagged) >= len(roster_ids)
+
+
+def test_tables_opt_into_column_sorting(
+    tmp_path, rosters, users, matchups_week5, transactions_week5, players, league
+):
+    season = _make_season(rosters, users, matchups_week5, transactions_week5, players, league)
+    out = tmp_path / "site"
+    render_site(season, out)
+
+    week = (out / "weeks" / "week-5.html").read_text()
+    assert '<table class="rankings-table sortable">' in week
+    # rank movement and missed lineup points sort by number, not by the
+    # arrows and "Perfect" they display
+    rankings = week.split('class="rankings-table sortable"')[1].split("</table>")[0]
+    assert len(re.findall(r'<td data-sort="-?\d+">', rankings)) == len(rosters)
+    assert week.count('<table class="data-table explainer-table sortable">') == 1
+
+    season_html = (out / "season.html").read_text()
+    assert season_html.count('<table class="data-table sortable">') >= 3
+    assert re.search(r'<td data-sort="[\d.]+">Wk \d+: ', season_html)
+
+    # roster moves are a list of names per team, not something to sort
+    moves = week.split("<h2>Roster moves</h2>")[1].split("</table>")[0]
+    assert "sortable" not in moves

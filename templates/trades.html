@@ -66,7 +66,7 @@
   <h2>Projected lineups</h2>
   <p class="note">Each team's best starting lineup from its current roster, in projected points per week, with its rank at each position (#1 = most). Flex starters count at their own position. A team ranked low at a position is a natural buyer there.</p>
   <div class="table-scroll">
-  <table class="data-table">
+  <table class="data-table sortable">
     <thead><tr><th>#</th><th>Team</th><th>Lineup</th>{% for pos in positions %}<th>{{ pos }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for entry in strength_rows %}
@@ -94,7 +94,7 @@
   <details class="fold">
     <summary>{{ group.position }} <span class="note-inline">replacement level {{ group.replacement | fmt2 }}</span></summary>
     <div class="table-scroll">
-    <table class="data-table">
+    <table class="data-table sortable">
       <thead><tr><th>#</th><th>Player</th><th>Team</th><th>Scored</th><th>Proj.</th><th>Value</th></tr></thead>
       <tbody>
         {% for pv in group.rows %}
@@ -102,7 +102,7 @@
           <td>{{ loop.index }}</td>
           <td>{{ pv.player.name }} <span class="note-inline">{{ pv.player.nfl_team or "FA" }}</span>{% if pv.injury %} <span class="inj">{{ pv.injury }}</span>{% endif %}</td>
           <td class="team-cell"><span class="team-swatch" style="background:{{ teams[pv.roster_id].color }}"></span>{{ teams[pv.roster_id].name }}</td>
-          <td>{% if pv.games %}{{ pv.ppg | fmt2 }} <span class="note-inline">in {{ pv.games }}</span>{% else %}&mdash;{% endif %}</td>
+          <td data-sort="{{ pv.ppg if pv.games else -999 }}">{% if pv.games %}{{ pv.ppg | fmt2 }} <span class="note-inline">in {{ pv.games }}</span>{% else %}&mdash;{% endif %}</td>
           <td>{{ pv.projection | fmt2 }}</td>
           <td><strong>{{ pv.value | fmt2 }}</strong></td>
         </tr>

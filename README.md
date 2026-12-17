@@ -61,6 +61,10 @@ day, per Sleeper's guidance.
   past seasons (roster ids are stable across renewals), and preselects your
   side of the trade calculator. Needs JS; without it the tables are just
   unhighlighted.
+- **Sortable tables** -- tap a column header in the rankings, position
+  ranks, lineup, season board, playoff odds, draft, trades and FAAB tables
+  to sort by it; tap again to reverse, a third time for the original order.
+  Without JS the tables keep their built order.
 
 ## Tuning the power rankings
 

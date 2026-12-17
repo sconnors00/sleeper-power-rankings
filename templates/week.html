@@ -78,7 +78,7 @@
   <p class="note">This week is still in progress and isn't ranked yet &mdash; showing last week's rankings.</p>
   {% endif %}
   <div class="table-scroll">
-  <table class="rankings-table">
+  <table class="rankings-table sortable">
     <thead>
       <tr>
         <th>#</th>
@@ -103,7 +103,7 @@
         <td>{{ entry.week_points | fmt2 if entry.week_points is not none else "-" }}</td>
         <td>{{ "%+.3f" | format(entry.row.luck) }}</td>
         <td>{{ "%.3f" | format(entry.row.score) }}</td>
-        <td>
+        <td data-sort="{{ entry.row.movement or 0 }}">
           {% if entry.row.movement is none %}&mdash;
           {% elif entry.row.movement > 0 %}<span class="up">&#9650;{{ entry.row.movement }}</span>
           {% elif entry.row.movement < 0 %}<span class="down">&#9660;{{ -entry.row.movement }}</span>
@@ -122,7 +122,7 @@
   {% if position_rank_rows %}
   <p class="note">Starter points at each position this week, with each team's rank in the league (#1 = most). Flex and superflex starters count at their own position.</p>
   <div class="table-scroll">
-  <table class="data-table">
+  <table class="data-table sortable">
     <thead><tr><th>Team</th>{% for pos in positions %}<th>{{ pos }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for entry in position_rank_rows %}
@@ -148,7 +148,7 @@
   <h2>Lineup efficiency</h2>
   <p class="note">Each team's score against the best lineup it could have set from the same roster. <a href="{{ asset_prefix }}how-it-works.html#lineups">How this works</a></p>
   <div class="table-scroll">
-  <table class="data-table explainer-table">
+  <table class="data-table explainer-table sortable">
     <thead><tr><th>Team</th><th>Scored</th><th>Best possible</th><th>Missed</th><th>Should have started</th></tr></thead>
     <tbody>
       {% for entry in lineup_rows %}
@@ -157,7 +157,7 @@
         <td class="team-cell"><span class="team-swatch" style="background:{{ entry.team.color }}"></span>{{ entry.team.name }}</td>
         <td>{{ r.actual | fmt2 }}</td>
         <td>{{ r.optimal | fmt2 }}</td>
-        <td>{% if r.left_on_bench > 0.005 %}<span class="down">{{ r.left_on_bench | fmt2 }}</span>{% else %}<span class="up">Perfect</span>{% endif %}</td>
+        <td data-sort="{{ r.left_on_bench }}">{% if r.left_on_bench > 0.005 %}<span class="down">{{ r.left_on_bench | fmt2 }}</span>{% else %}<span class="up">Perfect</span>{% endif %}</td>
         <td>{% for start, sat in r.swaps %}{{ start.name }} ({{ start.points | fmt2 }}) {% if sat %}for {{ sat.name }} ({{ sat.points | fmt2 }}){% else %}in an empty slot{% endif %}{% if not loop.last %}; {% endif %}{% else %}&mdash;{% endfor %}</td>
       </tr>
       {% endfor %}

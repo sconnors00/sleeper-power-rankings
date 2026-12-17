@@ -940,3 +940,77 @@
     nav.insertBefore(select, nav.querySelector(".week-picker"));
   });
 })();
+
+// Sortable tables: any table.sortable gets clickable column headers. Each
+// click cycles a column through descending (ascending for text and the "#"
+// column), the reverse, and back to the original order. Cells can set
+// data-sort to sort by a number other than the one they display. Without JS
+// the tables keep their server-rendered order.
+(function () {
+  "use strict";
+
+  function cellValue(cell) {
+    if (!cell) return null;
+    var raw = cell.getAttribute("data-sort");
+    if (raw !== null) {
+      var n = parseFloat(raw);
+      return isNaN(n) ? null : n;
+    }
+    var text = cell.textContent.replace(/\s+/g, " ").trim();
+    if (!text || text === "-" || text === "\u2014") return null;
+    var m = /^[<>$#+]*(-?\d[\d,]*(?:\.\d+)?)/.exec(text.replace("\u2212", "-"));
+    return m ? parseFloat(m[1].replace(/,/g, "")) : text.toLowerCase();
+  }
+
+  function makeSortable(table) {
+    var tbody = table.tBodies[0];
+    var headRow = table.tHead && table.tHead.rows[0];
+    if (!tbody || !headRow) return;
+    var original = Array.prototype.slice.call(tbody.rows);
+    var state = { col: -1, step: 0 };
+
+    Array.prototype.forEach.call(headRow.cells, function (th, col) {
+      var label = th.textContent.trim();
+      if (!label) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sort-btn";
+      while (th.firstChild) btn.appendChild(th.firstChild);
+      th.appendChild(btn);
+      btn.addEventListener("click", function () {
+        var values = original.map(function (row) { return cellValue(row.cells[col]); });
+        var numeric = values.every(function (v) { return v === null || typeof v === "number"; });
+        var ascFirst = !numeric || label === "#";
+        state.step = state.col === col ? (state.step + 1) % 3 : 1;
+        state.col = col;
+
+        var order = original.map(function (row, i) { return i; });
+        if (state.step !== 0) {
+          var dir = (state.step === 1) === ascFirst ? 1 : -1;
+          order.sort(function (a, b) {
+            var x = values[a], y = values[b];
+            if (x === null || y === null) {
+              // blanks always last, whichever way the column is sorted
+              return x === y ? a - b : x === null ? 1 : -1;
+            }
+            var c = numeric ? x - y : String(x).localeCompare(String(y));
+            return c ? c * dir : a - b;
+          });
+        }
+        order.forEach(function (i) { tbody.appendChild(original[i]); });
+
+        Array.prototype.forEach.call(headRow.cells, function (other) {
+          other.removeAttribute("aria-sort");
+        });
+        if (state.step !== 0) {
+          var ascending = (state.step === 1) === ascFirst;
+          th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+        }
+      });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    Array.prototype.forEach.call(document.querySelectorAll("table.sortable"), makeSortable);
+  });
+})();
