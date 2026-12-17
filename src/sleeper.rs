@@ -42,6 +42,10 @@ impl std::error::Error for SleeperError {}
 
 pub type Result<T> = std::result::Result<T, SleeperError>;
 
+/// How the error for an unknown league id ends: where the id came from.
+pub const LEAGUE_NOT_FOUND: &str =
+    "Check the league id given by --league, SLEEPER_LEAGUE_ID or config.toml.";
+
 /// True once any roster has scored in a week.
 ///
 /// Sleeper serves a week's matchups as soon as the schedule exists, long before
@@ -290,11 +294,22 @@ impl SleeperClient {
     }
 
     fn fetch_url(&self, url: &str) -> Result<Value> {
-        let response = self
-            .agent_for(url)
-            .get(url)
-            .call()
-            .map_err(|e| SleeperError(format!("GET {url} failed: {e}")))?;
+        self.fetch_url_status(url).map_err(|(err, _)| err)
+    }
+
+    /// Like `fetch_url`, but a failure also carries the HTTP status, if the
+    /// server answered with an error one.
+    fn fetch_url_status(
+        &self,
+        url: &str,
+    ) -> std::result::Result<Value, (SleeperError, Option<u16>)> {
+        let response = self.agent_for(url).get(url).call().map_err(|e| {
+            let status = match &e {
+                ureq::Error::Status(code, _) => Some(*code),
+                ureq::Error::Transport(_) => None,
+            };
+            (SleeperError(format!("GET {url} failed: {e}")), status)
+        })?;
         // Read the body ourselves: ureq's into_string() refuses anything over
         // 10 MB, and /players/nfl is bigger than that.
         let mut body = Vec::new();
@@ -302,8 +317,9 @@ impl SleeperClient {
             .into_reader()
             .take(MAX_RESPONSE_BYTES)
             .read_to_end(&mut body)
-            .map_err(|e| SleeperError(format!("GET {url} unreadable: {e}")))?;
-        serde_json::from_slice(&body).map_err(|e| SleeperError(format!("GET {url} bad JSON: {e}")))
+            .map_err(|e| (SleeperError(format!("GET {url} unreadable: {e}")), None))?;
+        serde_json::from_slice(&body)
+            .map_err(|e| (SleeperError(format!("GET {url} bad JSON: {e}")), None))
     }
 
     fn fetch(&self, path: &str) -> Result<Value> {
@@ -363,10 +379,30 @@ impl SleeperClient {
         self.fetch("/state/nfl")
     }
 
-    /// Cached by league id, not season: the season isn't known until this returns.
+    /// Cached by league id, not season: the season isn't known until this
+    /// returns. Sleeper answers a league id it doesn't know with a 404 (body:
+    /// `null`); that is a [`LEAGUE_NOT_FOUND`] error, never cached and never
+    /// answered from an older cached copy.
     pub fn get_league(&self, league_id: &str) -> Result<Value> {
         let cache = self.subdir("leagues")?.join(format!("{league_id}.json"));
-        self.fetch_with_fallback_cache(&format!("/league/{league_id}"), &cache, None)
+        let url = format!("{}/league/{league_id}", self.base_url);
+        let missing = || {
+            SleeperError(format!(
+                "Sleeper has no league with id {league_id}. {LEAGUE_NOT_FOUND}"
+            ))
+        };
+        match self.fetch_url_status(&url) {
+            Ok(Value::Null) | Err((_, Some(404))) => Err(missing()),
+            Ok(data) => {
+                write_json(&cache, &data)?;
+                Ok(data)
+            }
+            Err((err, _)) => match cache.exists().then(|| read_json(&cache)) {
+                Some(Ok(Value::Null)) => Err(missing()),
+                Some(cached) => cached,
+                None => Err(SleeperError(format!("{err} and no cache available"))),
+            },
+        }
     }
 
     pub fn get_rosters(&self, league_id: &str, season: &str) -> Result<Value> {

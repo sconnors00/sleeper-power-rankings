@@ -44,6 +44,10 @@ cargo run --release -- build
 
 `build` and `blurb` accept `--league <id>` and `--season <year>` overrides.
 
+If Sleeper can't be reached (and nothing is cached), or doesn't recognise
+the league id, `build` and `blurb` print a one-line error and exit with
+status 1.
+
 Raw Sleeper API responses are cached under `data/<season>/raw/` (gitignored).
 Past seasons are served from that cache and never refetched; the current
 season's weeks and league/roster/user data are refetched on every build

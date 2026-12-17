@@ -269,3 +269,44 @@ fn serve_explains_a_port_in_use() {
         "nothing served, no browser opened"
     );
 }
+
+#[test]
+fn an_unknown_league_is_a_one_line_error_saying_where_the_id_came_from() {
+    let api = serve_routes(season_2025_routes());
+    for command in ["build", "blurb"] {
+        let dir = tempfile::tempdir().unwrap();
+        let output = ffpr(dir.path(), &api)
+            .args([command, "--league", "999"])
+            .output()
+            .expect("runs");
+        assert_eq!(output.status.code(), Some(1));
+        let err = stderr(&output);
+        assert_eq!(
+            err.trim_end(),
+            "Error: Sleeper has no league with id 999. \
+             Check the league id given by --league, SLEEPER_LEAGUE_ID or config.toml."
+        );
+    }
+}
+
+#[test]
+fn an_unreachable_sleeper_is_a_one_line_error() {
+    let api = serve_routes(season_2025_routes());
+    for command in ["build", "blurb"] {
+        let dir = tempfile::tempdir().unwrap();
+        let output = ffpr(dir.path(), &api)
+            .env("SLEEPER_API_BASE", "http://127.0.0.1:1/v1")
+            .env("RUST_BACKTRACE", "1")
+            .args([command, "--league", LEAGUE_2025])
+            .output()
+            .expect("runs");
+        assert_eq!(output.status.code(), Some(1));
+        let err = stderr(&output);
+        assert!(
+            err.starts_with("Error: GET http://127.0.0.1:1/v1/state/nfl failed"),
+            "{err}"
+        );
+        assert_eq!(err.trim_end().lines().count(), 1, "{err}");
+        assert!(!err.contains("Check the league id"), "{err}");
+    }
+}

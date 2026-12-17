@@ -10,7 +10,7 @@ use ffpr::build::{render_site, SiteOptions};
 use ffpr::config::{resolve_league_id, Config, UsageError, CONFIG_PATH};
 use ffpr::pipeline;
 use ffpr::serve;
-use ffpr::sleeper::SleeperClient;
+use ffpr::sleeper::{SleeperClient, SleeperError};
 
 const DATA_DIR: &str = "data";
 const SITE_DIR: &str = "site";
@@ -72,6 +72,12 @@ fn main() -> ExitCode {
         Err(err) if err.is::<UsageError>() => {
             eprintln!("Error: {err}");
             ExitCode::from(2)
+        }
+        // Sleeper unreachable (with nothing cached) or the league id unknown:
+        // one line saying so, never a backtrace.
+        Err(err) if err.is::<SleeperError>() => {
+            eprintln!("Error: {err:#}");
+            ExitCode::FAILURE
         }
         Err(err) => {
             eprintln!("Error: {err:?}");

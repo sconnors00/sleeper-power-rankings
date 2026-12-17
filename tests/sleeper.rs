@@ -208,3 +208,52 @@ fn a_players_cache_dated_in_the_future_counts_as_fresh() {
     assert_eq!(client.get_players().unwrap()["1"]["full_name"], "Cached");
     assert!(api.hits.lock().unwrap().is_empty(), "nothing was fetched");
 }
+
+fn client_for(api: &common::MockApi, dir: &std::path::Path) -> SleeperClient {
+    SleeperClient::with_base_urls(dir, &api.base, &api.schedule_base, ProxySettings::default())
+}
+
+#[test]
+fn an_unknown_league_is_a_clear_error_and_not_cached() {
+    // What Sleeper answers with 200 for some ids it doesn't know: null.
+    let api = serve_routes(BTreeMap::from([(
+        "/v1/league/123".to_string(),
+        Value::Null,
+    )]));
+    let dir = tempfile::tempdir().expect("temp dir");
+    let err = client_for(&api, dir.path()).get_league("123").unwrap_err();
+    assert!(err.0.contains("no league with id 123"), "{err}");
+    assert!(
+        err.0.contains("--league, SLEEPER_LEAGUE_ID or config.toml"),
+        "{err}"
+    );
+    assert!(!dir.path().join("leagues/123.json").exists());
+}
+
+#[test]
+fn a_league_404_is_a_league_not_found_error_even_with_a_cached_copy() {
+    // The mock answers any path it doesn't know with a 404, as Sleeper does.
+    let api = serve_routes(BTreeMap::new());
+    let dir = tempfile::tempdir().expect("temp dir");
+    fs::create_dir_all(dir.path().join("leagues")).unwrap();
+    fs::write(dir.path().join("leagues/999.json"), r#"{"name": "stale"}"#).unwrap();
+    let err = client_for(&api, dir.path()).get_league("999").unwrap_err();
+    assert!(err.0.contains("no league with id 999"), "{err}");
+}
+
+#[test]
+fn an_unreachable_league_still_falls_back_to_the_cache() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    fs::create_dir_all(dir.path().join("leagues")).unwrap();
+    fs::write(dir.path().join("leagues/7.json"), r#"{"name": "cached"}"#).unwrap();
+    let client = SleeperClient::with_base_urls(
+        dir.path(),
+        "http://127.0.0.1:1/v1",
+        "http://127.0.0.1:1/schedule",
+        ProxySettings::default(),
+    );
+    assert_eq!(client.get_league("7").unwrap(), json!({"name": "cached"}));
+    let err = client.get_league("8").unwrap_err();
+    assert!(err.0.contains("no cache available"), "{err}");
+    assert!(!err.0.contains("no league with id"), "{err}");
+}
