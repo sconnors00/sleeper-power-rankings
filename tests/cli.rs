@@ -245,3 +245,27 @@ fn a_previous_season_whose_data_does_not_parse_fails_the_build_loudly() {
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains(previous), "{}", stderr(&output));
 }
+
+#[test]
+fn serve_explains_a_port_in_use() {
+    let api = serve_routes(season_2025_routes());
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("site")).unwrap();
+    let taken = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
+    let port = taken.local_addr().unwrap().port().to_string();
+    let output = ffpr(dir.path(), &api)
+        .args(["serve", "--open", "--port", &port])
+        .output()
+        .expect("runs");
+    assert_eq!(output.status.code(), Some(2), "a usage error");
+    let err = stderr(&output);
+    assert!(
+        err.contains(&format!("port {port} is already in use")),
+        "{err}"
+    );
+    assert!(err.contains("--port "), "{err}");
+    assert!(
+        output.stdout.is_empty(),
+        "nothing served, no browser opened"
+    );
+}

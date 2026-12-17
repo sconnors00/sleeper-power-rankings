@@ -6,19 +6,63 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use tiny_http::{Header, Method, Response, ResponseBox};
 
-/// Serve `root` on `port` until interrupted.
-pub fn serve(root: &Path, port: u16) -> Result<()> {
-    let server = tiny_http::Server::http(("0.0.0.0", port))
-        .map_err(|e| anyhow::anyhow!("cannot listen on port {port}: {e}"))?;
-    println!(
-        "Serving {}/ at http://localhost:{port}/ (Ctrl+C to stop)",
-        root.display()
-    );
+use crate::config::UsageError;
+
+/// Serve `root` on `port` until interrupted, opening it in the default web
+/// browser first if `open` is set.
+pub fn serve(root: &Path, port: u16, open: bool) -> Result<()> {
+    let server = bind(port)?;
+    let url = format!("http://localhost:{port}/");
+    println!("Serving {}/ at {url} (Ctrl+C to stop)", root.display());
+    if open {
+        if let Err(err) = open_in_browser(&url) {
+            eprintln!("Warning: couldn't open a browser ({err}); open {url} yourself.");
+        }
+    }
     for request in server.incoming_requests() {
         let response = respond(root, request.method(), request.url());
         let _ = request.respond(response);
     }
     Ok(())
+}
+
+/// Listen on `port` on every interface. A port that's already taken (usually
+/// a forgotten earlier `ffpr serve`) is a usage error that suggests the next.
+pub fn bind(port: u16) -> Result<tiny_http::Server> {
+    tiny_http::Server::http(("0.0.0.0", port)).map_err(|err| {
+        let in_use = err
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|e| e.kind() == std::io::ErrorKind::AddrInUse);
+        if in_use {
+            UsageError(format!(
+                "port {port} is already in use -- is another `ffpr serve` running? Try --port {}.",
+                port.checked_add(1).unwrap_or(port - 1)
+            ))
+            .into()
+        } else {
+            anyhow::anyhow!("cannot listen on port {port}: {err}")
+        }
+    })
+}
+
+/// Hand `url` to the desktop's default browser, without waiting for it.
+fn open_in_browser(url: &str) -> std::io::Result<()> {
+    let mut command = if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else if cfg!(windows) {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", ""]);
+        c
+    } else {
+        std::process::Command::new("xdg-open")
+    };
+    command
+        .arg(url)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
 }
 
 /// The response for one request.
@@ -172,6 +216,23 @@ mod tests {
         assert_eq!(status(dir.path(), Method::Get, "/%2e%2e/etc/passwd").0, 404);
         assert_eq!(status(dir.path(), Method::Get, "/index.html/").0, 404);
         assert_eq!(status(dir.path(), Method::Get, "/missing.html").0, 404);
+    }
+
+    #[test]
+    fn a_busy_port_is_a_usage_error_that_suggests_the_next() {
+        let taken = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
+        let port = taken.local_addr().unwrap().port();
+        let err = bind(port).err().expect("the port is taken");
+        assert!(err.is::<UsageError>());
+        let message = err.to_string();
+        assert!(
+            message.contains(&format!("port {port} is already in use")),
+            "{message}"
+        );
+        assert!(
+            message.contains(&format!("--port {}", port + 1)),
+            "{message}"
+        );
     }
 
     #[test]

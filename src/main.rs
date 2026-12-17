@@ -47,6 +47,9 @@ enum Command {
         /// Local port to serve site/ on.
         #[arg(long, default_value_t = 8000)]
         port: u16,
+        /// Open the site in your web browser once it's up.
+        #[arg(long)]
+        open: bool,
     },
     /// Print a short chat-ready summary for pasting into the league chat.
     Blurb {
@@ -86,7 +89,7 @@ fn run(cli: Cli) -> Result<()> {
             league,
             season,
         } => build(through, provisional, league.as_deref(), season.as_deref()),
-        Command::Serve { port } => {
+        Command::Serve { port, open } => {
             let site = Path::new(SITE_DIR);
             if !site.exists() {
                 return Err(UsageError(
@@ -94,7 +97,7 @@ fn run(cli: Cli) -> Result<()> {
                 )
                 .into());
             }
-            serve::serve(site, port)
+            serve::serve(site, port, open)
         }
         Command::Blurb {
             week,
