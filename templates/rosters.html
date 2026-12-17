@@ -26,7 +26,7 @@
     <thead><tr><th>Team</th><th>Remaining</th><th class="num">Spent</th><th class="num">Winning bids</th></tr></thead>
     <tbody>
       {% for t in faab_order %}
-      <tr>
+      <tr data-roster="{{ t.roster_id }}">
         {{ ui.team_cell(teams[t.roster_id], href="#team-" ~ t.roster_id) }}
         <td><strong>{{ ui.meter(t.faab_remaining / report.faab_budget, "$" ~ t.faab_remaining) }}</strong></td>
         <td class="num">${{ t.faab_used }}</td>

@@ -48,7 +48,7 @@
     </thead>
     <tbody>
       {% for entry in ranking_rows %}
-      <tr>
+      <tr data-roster="{{ entry.team.roster_id }}">
         {{ ui.team_cell(entry.team, rank=entry.row.rank) }}
         <td class="num"><strong>{{ "%.3f" | format(entry.row.score) }}</strong></td>
         <td class="num">{{ ui.movement(entry.row.movement) }}</td>
@@ -137,7 +137,7 @@
     <thead><tr><th>Team</th>{% for pos in positions %}<th class="num">{{ pos }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for entry in position_rank_rows %}
-      <tr>
+      <tr data-roster="{{ entry.team.roster_id }}">
         {{ ui.team_cell(entry.team) }}
         {% for pos in positions %}
         {{ ui.pos_cell(entry.row.points[pos], entry.row.ranks[pos], position_rank_extremes[pos]) }}
@@ -162,7 +162,7 @@
     <tbody>
       {% for entry in lineup_rows %}
       {% set r = entry.row %}
-      <tr>
+      <tr data-roster="{{ entry.team.roster_id }}">
         {{ ui.team_cell(entry.team) }}
         <td class="num" data-label="Scored">{{ r.actual | fmt2 }}</td>
         <td class="num" data-label="Best possible">{{ r.optimal | fmt2 }}</td>
@@ -184,7 +184,7 @@
     <thead><tr><th>Team</th><th>Added</th><th>Dropped</th></tr></thead>
     <tbody>
       {% for entry in roster_moves_rows %}
-      <tr>
+      <tr data-roster="{{ entry.team.roster_id }}">
         {{ ui.team_cell(entry.team) }}
         <td class="wrap" data-label="Added">
           {% for m in entry.moves.added %}{{ m.player.name }}{% if m.move_type == "waiver" and m.faab %} <span class="note-inline">${{ m.faab }}</span>{% elif m.move_type == "trade" %} <span class="note-inline">(trade)</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}&mdash;{% endfor %}

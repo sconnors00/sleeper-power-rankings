@@ -125,6 +125,53 @@ var FFPR_UTIL = (function () {
   });
 })();
 
+// "My team": pick a team once in the nav (remembered in localStorage) and its
+// row is highlighted in every table with one row per team (tr[data-roster]).
+// Roster ids are stable across a league's seasons, so the pick carries over
+// to past seasons' pages too, and the trade calculator and the season chart
+// fall back to it. Without JS the picker stays hidden and nothing changes.
+var FFPR_MY_TEAM = (function () {
+  "use strict";
+  var KEY = "ffpr-my-team";
+
+  function load() {
+    try {
+      return window.localStorage.getItem(KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  function save(rid) {
+    try {
+      if (rid) window.localStorage.setItem(KEY, rid);
+      else window.localStorage.removeItem(KEY);
+    } catch (e) {
+      // private browsing or blocked storage: highlight for this page only
+    }
+  }
+  function highlight(rid) {
+    Array.prototype.forEach.call(document.querySelectorAll("tr[data-roster]"), function (row) {
+      row.classList.toggle("my-team", row.getAttribute("data-roster") === rid);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var select = document.querySelector(".my-team-picker");
+    if (!select || !document.querySelector("tr[data-roster]")) return;
+    var saved = load();
+    select.value = saved;
+    if (select.value !== saved) select.value = ""; // a team not in this season
+    highlight(select.value);
+    select.hidden = false;
+    select.addEventListener("change", function () {
+      save(select.value);
+      highlight(select.value);
+    });
+  });
+
+  return { load: load };
+})();
+
 // Charts (week and season pages). Colors come from the CSS tokens in
 // style.css, so they follow the theme; every chart is redrawn when it changes.
 // Each renderer's key is a canvas id from the ui.chart macro in _macros.html.
@@ -527,13 +574,14 @@ var FFPR_UTIL = (function () {
   };
 
   // The weekly-points chart highlights one team, picked above the chart:
-  // the team last used in the trade calculator, else this week's #1.
+  // the team last used in the trade calculator, else "My team", else this
+  // week's #1.
   function pickTeam(chart, ids) {
     var select = document.getElementById("highlight-team");
     if (!select) return;
     var saved = null;
     try {
-      saved = window.localStorage.getItem(PICK_KEY);
+      saved = window.localStorage.getItem(PICK_KEY) || FFPR_MY_TEAM.load();
     } catch (e) {
       saved = null;
     }
@@ -1241,7 +1289,8 @@ var FFPR_UTIL = (function () {
     if (!readHash()) {
       var saved = null;
       try {
-        saved = window.localStorage.getItem(STORE_KEY);
+        // Last team used here, else the team picked as "My team" in the nav.
+        saved = window.localStorage.getItem(STORE_KEY) || FFPR_MY_TEAM.load();
       } catch (e) {
         saved = null;
       }

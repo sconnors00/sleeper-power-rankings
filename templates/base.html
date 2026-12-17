@@ -74,6 +74,14 @@
     {% for key, page, label in nav if page in built %}
     <a href="{{ asset_prefix }}{{ page }}"{% if key == active_page %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
+    {#- Highlights the chosen team's row in every per-team table
+        (tr[data-roster]); app.js shows it on pages that have one. #}
+    <select class="picker my-team-picker" aria-label="Highlight my team" hidden>
+      <option value="">My team&hellip;</option>
+      {% for t in teams_by_name %}
+      <option value="{{ t.roster_id }}">{{ t.name }}</option>
+      {% endfor %}
+    </select>
   </nav>
 </header>
 <main id="main" class="site-main" tabindex="-1">

@@ -57,6 +57,13 @@ refreshes at most once a day, per Sleeper's guidance.
   included) has links to the weeks either side, and the left/right arrow
   keys follow them (unless a wide table you just clicked would scroll
   instead). The week picker opens on the page you're on.
+- **My team** -- pick your team from the "My team" menu at the end of the
+  nav and its row is highlighted in every per-team table (rankings,
+  position ranks, lineups, roster moves, season board, playoff odds, draft,
+  trades, player values, FAAB). The choice is remembered in the browser
+  (`localStorage`), carries over to past seasons (roster ids are stable
+  across renewals), and is the fallback team for the trade calculator and
+  the season chart. Needs JS; without it the menu stays hidden.
 
 ## Tuning the power rankings
 

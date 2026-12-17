@@ -15,7 +15,7 @@
     <tbody>
       {% for entry in preseason_rows %}
       {% set extra %}{% if entry.row.champion %} <span title="Reigning champion">&#127942;</span>{% endif %}{% if entry.row.new_owner %}<span class="badge badge-provisional">new owner</span>{% endif %}{% endset %}
-      <tr>
+      <tr data-roster="{{ entry.team.roster_id }}">
         {{ ui.team_cell(entry.team, rank=entry.row.rank, extra=extra) }}
         <td class="num">{% if entry.row.prev_rank %}#{{ entry.row.prev_rank }} ({{ entry.row.prev_record }}){% else %}&mdash;{% endif %}</td>
         <td class="num">{{ entry.row.prev_pf | fmt2 if entry.row.prev_pf is not none else "-" }}</td>

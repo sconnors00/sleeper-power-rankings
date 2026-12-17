@@ -8,7 +8,7 @@
   <thead><tr><th>Player</th><th class="num">Surplus</th><th class="num">Paid</th><th class="num">Value</th><th>Pos</th><th>Team</th></tr></thead>
   <tbody>
     {% for g in rows %}
-    <tr>
+    <tr data-roster="{{ g.roster_id }}">
       <td>{{ g.player.name }}</td>
       <td class="num {{ tone }}"><strong>{{ "%+.2f" | format(g.surplus) }}</strong></td>
       <td class="num">${{ g.amount }}</td>

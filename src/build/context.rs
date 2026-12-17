@@ -51,6 +51,10 @@ fn week_label_weeks(season: &SeasonSummary) -> Vec<i64> {
 /// What every page gets. `built` is every page path this season writes; the
 /// nav links a page only if it's there.
 pub fn common(season: &SeasonSummary, data_js: &str, opts: &SiteOptions, built: &[String]) -> Ctx {
+    // By name, ignoring case, as Jinja2's `sort` would order them: the order
+    // the "My team" and chart highlight pickers list the teams in.
+    let mut teams_by_name: Vec<&Team> = season.teams.values().collect();
+    teams_by_name.sort_by_key(|t| t.name.to_lowercase());
     let all_seasons = if opts.all_seasons.is_empty() {
         vec![season.season.clone()]
     } else {
@@ -63,6 +67,7 @@ pub fn common(season: &SeasonSummary, data_js: &str, opts: &SiteOptions, built: 
         ("league_name", Value::from(season.league_name.as_str())),
         ("season_year", Value::from(season.season.as_str())),
         ("teams", ser(&season.teams)),
+        ("teams_by_name", ser(&teams_by_name)),
         ("built", ser(&built)),
         ("all_seasons", ser(&all_seasons)),
         ("site_root_prefix", Value::from(opts.site_root_prefix)),
@@ -539,15 +544,11 @@ fn round_sum(values: impl Iterator<Item = f64>) -> f64 {
     crate::util::round2(crate::compute::sum_f64(values))
 }
 
-/// The season scoring board, with the teams in the order the highlight picker
-/// lists them: by name, ignoring case, as Jinja2's `sort` would order them.
+/// The season scoring board.
 pub fn season(season: &SeasonSummary) -> Ctx {
-    let mut teams_by_name: Vec<&Team> = season.teams.values().collect();
-    teams_by_name.sort_by_key(|t| t.name.to_lowercase());
     BTreeMap::from([
         ("season", ser(season)),
         ("board", ser(&season.season_board)),
-        ("teams_by_name", ser(&teams_by_name)),
     ])
 }
 

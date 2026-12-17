@@ -361,3 +361,46 @@ fn results_call_a_tie_a_tie_and_an_unfinished_game_a_lead() {
     assert_eq!(results.matches("matchup-margin\">leads by ").count(), games);
     assert!(!results.contains("matchup-margin\">by "));
 }
+
+/// The roster ids of every `<tr data-roster="...">` in `html`.
+fn tagged_rows(html: &str) -> Vec<String> {
+    html.split("<tr data-roster=\"")
+        .skip(1)
+        .map(|rest| rest[..rest.find('"').unwrap()].to_string())
+        .collect()
+}
+
+#[test]
+fn team_rows_are_tagged_for_the_my_team_highlight() {
+    let data = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let season = fixture_season(data.path());
+    render(&season, out.path());
+    let roster_ids: std::collections::BTreeSet<String> =
+        season.teams.keys().map(|rid| rid.to_string()).collect();
+
+    let week = read(&out.path().join("weeks/week-5.html"));
+    let start = week.find("<section id=\"power\">").unwrap();
+    let rankings = &week[start..start + week[start..].find("</table>").unwrap()];
+    let tagged: std::collections::BTreeSet<String> = tagged_rows(rankings).into_iter().collect();
+    assert_eq!(tagged, roster_ids);
+
+    let season_html = read(&out.path().join("season.html"));
+    let tagged = tagged_rows(&season_html);
+    assert!(tagged.iter().all(|rid| roster_ids.contains(rid)));
+    // the points-for leaderboard alone has a row per team
+    assert!(tagged.len() >= roster_ids.len());
+
+    // The picker is in every page's nav, hidden until app.js shows it.
+    for html in [&week, &season_html] {
+        let picker = &html[html
+            .find("<select class=\"picker my-team-picker\"")
+            .unwrap()..];
+        let picker = &picker[..picker.find("</select>").unwrap()];
+        assert!(picker.contains(" hidden>"));
+        assert_eq!(
+            picker.matches("<option value=\"").count(),
+            roster_ids.len() + 1
+        );
+    }
+}

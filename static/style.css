@@ -554,6 +554,12 @@ table:has(> tbody > tr > td.team-cell:first-child) > thead th:first-child {
 td.team-cell:first-child { background: var(--surface); }
 table:has(> tbody > tr > td.team-cell:first-child) > thead th:first-child { z-index: 2; }
 tbody tr:hover td.team-cell:first-child { background: var(--surface-2); }
+/* "My team" (app.js): the picked team's row, in every per-team table. The
+   pinned first cell keeps an opaque background under the tint. */
+tbody tr.my-team td { background: var(--accent-soft); }
+tbody tr.my-team td.team-cell:first-child { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+tbody tr.my-team > td:first-child { box-shadow: inset 3px 0 0 var(--accent), 1px 0 0 var(--gridline); }
+.site-nav .my-team-picker { margin-left: auto; }
 .team-cell, .team-inline { white-space: nowrap; }
 /* Long team names in card titles wrap instead of widening the page. */
 .section-head h2 .team-inline { white-space: normal; }
@@ -733,6 +739,9 @@ tr.bye-line td { border-bottom: 1px dashed var(--text-muted); }
   .table-stack td.team-cell .team-name { max-width: none; }
   .table-stack tbody tr:hover td,
   .table-stack tbody tr:hover td.team-cell:first-child { background: none; }
+  .table-stack tbody tr.my-team { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .table-stack tbody tr.my-team td,
+  .table-stack tbody tr.my-team td.team-cell:first-child { background: none; box-shadow: none; }
   .table-stack td[data-label]::before {
     content: attr(data-label);
     display: block;

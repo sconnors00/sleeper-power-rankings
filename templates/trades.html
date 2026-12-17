@@ -61,7 +61,7 @@
     <tbody>
       {% for r in t.rows %}
       {% set side = r.side %}
-      <tr>
+      <tr data-roster="{{ r.team.roster_id }}">
         {{ ui.team_cell(r.team) }}
         <td class="num" data-label="Points since">{% if loop.first and t.lead > 0.005 %}<strong class="up">{{ side.points | fmt2 }}</strong>{% else %}{{ side.points | fmt2 }}{% endif %}</td>
         {% if values %}<td class="num" data-label="Value now">{{ r.value | fmt2 }}</td>{% endif %}
@@ -86,7 +86,7 @@
     <tbody>
       {% for entry in strength_rows %}
       {% set r = entry.row %}
-      <tr>
+      <tr data-roster="{{ entry.team.roster_id }}">
         {{ ui.team_cell(entry.team, rank=r.rank) }}
         <td class="num"><strong>{{ r.total | fmt2 }}</strong></td>
         {% for pos in positions %}
@@ -110,7 +110,7 @@
       <thead><tr><th class="num">#</th><th>Player</th><th class="num">Value</th><th class="num">Proj.</th>{% if values.horizon %}<th class="num">Avail.</th>{% endif %}<th class="num">Scored</th><th>Team</th></tr></thead>
       <tbody>
         {% for pv in group.rows %}
-        <tr>
+        <tr data-roster="{{ pv.roster_id }}">
           <td class="num">{{ loop.index }}</td>
           <td>{{ pv.player.name }} <span class="note-inline">{{ pv.player.nfl_team or "FA" }}</span>{% if pv.injury %} <span class="inj">{{ pv.injury }}</span>{% endif %}</td>
           <td class="num"><strong>{{ pv.value | fmt2 }}</strong></td>
