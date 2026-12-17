@@ -247,12 +247,13 @@ def _build_season_summary(
     is_current_season = season == state["season"]
     start_week = state["week"] if is_current_season else playoff_week_start - 1
 
-    if through_override is not None:
-        through_week = min(through_override, playoff_week_start - 1)
-    else:
-        through_week = _find_through_week(
-            client, league_id, season, roster_ids, start_week, playoff_week_start, is_current_season
-        )
+    # --through caps the search rather than replacing it: a week past the last
+    # one played would otherwise be ranked as a league-wide 0-0 tie.
+    truncated = through_override is not None and through_override < start_week
+    search_from = min(start_week, through_override) if through_override is not None else start_week
+    through_week = _find_through_week(
+        client, league_id, season, roster_ids, search_from, playoff_week_start, is_current_season
+    )
 
     # Only a finished season is immutable. A week in the current season keeps
     # changing after its games end -- waiver claims processed midweek land in
@@ -279,7 +280,9 @@ def _build_season_summary(
         form_window,
         roster_positions=league_obj["roster_positions"],
     )
-    if week_summaries:
+    # rosters.settings holds the record as of today, so it only matches the
+    # last ranked week when the build wasn't cut short with --through.
+    if week_summaries and not truncated:
         apply_official_records(week_summaries[-1].power_rankings, rosters_by_id)
     season_board = build_season_board(week_summaries, teams)
 
