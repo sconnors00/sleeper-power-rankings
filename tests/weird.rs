@@ -243,6 +243,8 @@ fn every_rule_is_catalogued_once_with_its_flags() {
     assert_eq!(
         not_playoff,
         [
+            RuleId::OppositeDay,
+            RuleId::PriceIsRight,
             RuleId::TeamSpirit,
             RuleId::JerseyRoulette,
             RuleId::ScrabbleWeek

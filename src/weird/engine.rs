@@ -12,14 +12,14 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::rules::{info as rule_info, scrabble_name, scrabble_value, RuleId};
 
 /// Lineup slots that are not starters.
 pub const NON_STARTER_SLOTS: [&str; 3] = ["BN", "IR", "TAXI"];
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PlayerInfo {
     pub name: String,
     pub last_name: String,
@@ -40,7 +40,7 @@ impl PlayerInfo {
 }
 
 /// One starting slot, in lineup order.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Slot {
     /// Sleeper's slot name: QB, RB, WR, TE, FLEX, SUPER_FLEX, K, DEF...
     pub slot: String,
@@ -50,7 +50,7 @@ pub struct Slot {
     pub base: f64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Lineup {
     pub roster_id: i64,
     pub matchup_id: Option<i64>,
@@ -64,7 +64,7 @@ impl Lineup {
 }
 
 /// One player's raw counting stats for the week (nflverse).
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RawStats {
     pub completions: f64,
     pub pass_yds: f64,
@@ -96,7 +96,7 @@ impl RawStats {
 }
 
 /// A team's game that week. Absent from the map = bye.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TeamGame {
     pub opponent: String,
     /// The NFL-designated home team (also at neutral sites).
@@ -116,7 +116,7 @@ impl TeamGame {
 }
 
 /// League scoring settings (`scoring_settings`), by Sleeper key.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Scoring(pub HashMap<String, f64>);
 
 impl Scoring {
@@ -126,7 +126,7 @@ impl Scoring {
 }
 
 /// Everything about the week that isn't a lineup.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct WeekContext {
     pub week: i64,
     pub players: HashMap<String, PlayerInfo>,
@@ -139,7 +139,7 @@ pub struct WeekContext {
     pub last_round: i64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Parity {
     Odd,
@@ -147,7 +147,7 @@ pub enum Parity {
 }
 
 /// The rule in force, with its second draw and settings.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RuleDraw {
     pub rule: RuleId,
     /// Spotlight: the position that scores x3.
@@ -169,7 +169,7 @@ impl RuleDraw {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlayerLine {
     pub slot: String,
     pub player_id: Option<String>,
@@ -186,7 +186,7 @@ pub struct PlayerLine {
     pub counts: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TeamResult {
     pub roster_id: i64,
     pub lines: Vec<PlayerLine>,
@@ -198,7 +198,7 @@ pub struct TeamResult {
     pub summary: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DecidedBy {
     Rule,
@@ -209,7 +209,7 @@ pub enum DecidedBy {
     Tie,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MatchupResult {
     pub matchup_id: i64,
     pub teams: [TeamResult; 2],
@@ -221,7 +221,7 @@ pub struct MatchupResult {
     pub export: [f64; 2],
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FfaRow {
     pub roster_id: i64,
     pub rank: i64,

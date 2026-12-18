@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::engine::{Parity, RuleDraw};
 use super::rules::{info, RuleId, RULES};
@@ -16,7 +16,7 @@ use crate::pyrand::PyRandom;
 
 pub const SPOTLIGHT_POSITIONS: [&str; 6] = ["QB", "RB", "WR", "TE", "K", "DEF"];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Format {
     HeadToHead,
@@ -64,7 +64,7 @@ impl DrawConfig {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DrawLogEntry {
     pub week: i64,
     /// "rule", "redraw", "spotlight" or "parity".
@@ -76,7 +76,7 @@ pub struct DrawLogEntry {
     pub note: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WeekDraw {
     pub week: i64,
     pub draw: RuleDraw,

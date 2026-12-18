@@ -3,6 +3,7 @@
 //! `data` the Sleeper/nflverse inputs and `backtest` the evaluation report.
 
 pub mod backtest;
+pub mod clock;
 pub mod data;
 pub mod draw;
 pub mod engine;
