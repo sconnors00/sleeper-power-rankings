@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% import "_weird.html" as wr with context %}
+{% set active_page = "weird" %}
+{% block title %}Weird Rules history &middot; {{ league_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="page-title">Rule history</h1>
+  <p class="lede">Each week's rule and its locked results. Results lock at noon ET the Tuesday after the week's last game; later stat corrections don't change them.</p>
+</div>
+{{ wr.subnav() }}
+
+{% for w in weeks %}
+<section id="week-{{ w.week }}">
+  {% call ui.section_head("Week " ~ w.week ~ ": " ~ wr.rule_title(w.rule, w.draw)) %}
+  {% if w.url %}<a href="{{ asset_prefix }}{{ w.url }}">Breakdown</a>{% else %}<span class="note-inline">in progress</span>{% endif %}
+  {% endcall %}
+  {% if w.format == "free_for_all" %}<p class="note">Chaos Bowl free-for-all.</p>{% elif w.playoffs %}<p class="note">Playoffs.</p>{% endif %}
+  {% if w.results %}
+  <ul class="weird-results">
+    {% for r in w.results %}
+    <li>
+      <span{% if r.winner == r.a %} class="weird-winner"{% endif %}>{{ wteams[r.a].name }} {{ r.score_a | fmt2 }}</span>
+      &ndash;
+      <span{% if r.winner == r.b %} class="weird-winner"{% endif %}>{{ wteams[r.b].name }} {{ r.score_b | fmt2 }}</span>
+      {{ wr.decided(r.decided_by) }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif w.ffa %}
+  <ol class="weird-results">
+    {% for r in w.ffa[:3] %}<li>{{ wteams[r.roster_id].name }} {{ r.score | fmt2 }}</li>{% endfor %}
+  </ol>
+  {% endif %}
+  <details class="weird-log">
+    <summary>Draw log</summary>
+    <ul>
+    {% for e in w.log %}
+      <li>{{ e.step }}: picked <code>{{ e.picked }}</code> (roll {{ "%.4f" | format(e.roll) }} from {{ e.candidates | length }} options){% if e.note %} &mdash; {{ e.note }}{% endif %}</li>
+    {% endfor %}
+    </ul>
+    <p class="note">Drawn {{ w.drawn_at }}{% if w.locked_at %}; locked {{ w.locked_at }}{% endif %}.</p>
+  </details>
+</section>
+{% endfor %}
+
+<section id="rules">
+  <h2>All rules</h2>
+  <p class="note">Drawn without replacement. Playoff weeks skip rules marked regular season only. The draw is seeded; the seed's SHA-256 is <code class="weird-hash">{{ seed_sha256 }}</code>, so the draws can be checked when it's revealed after the season.</p>
+  <div class="table-scroll">
+  <table class="data-table table-stack">
+    <thead><tr><th>#</th><th>Rule</th><th>What it does</th><th>Drawn</th></tr></thead>
+    <tbody>
+    {% for s in statuses %}
+    <tr>
+      <td data-label="#">{{ s.rule.number }}</td>
+      <td data-label="Rule"><strong>{{ s.rule.name }}</strong>{% if not s.rule.playoff_safe %} <span class="badge">Regular season only</span>{% endif %}</td>
+      <td data-label="What it does">{{ s.rule.description }}</td>
+      <td data-label="Drawn">{% if s.weeks %}Week {{ s.weeks | join(", ") }}{% else %}<span class="note-inline">not yet</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

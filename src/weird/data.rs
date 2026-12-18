@@ -65,6 +65,27 @@ pub struct SeasonData {
     /// Week -> team -> game.
     pub games: BTreeMap<i64, HashMap<String, TeamGame>>,
     pub nfl_teams: BTreeSet<String>,
+    /// Week -> every game's kickoff, in order.
+    pub kickoffs: BTreeMap<i64, Vec<Kickoff>>,
+    /// Player details fixed when the week's rule was drawn (jersey numbers,
+    /// rookie status, draft rounds), by week; used in place of today's.
+    pub snapshots: BTreeMap<i64, BTreeMap<String, PlayerInfo>>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, Deserialize, PartialEq)]
+pub struct Kickoff {
+    pub away: String,
+    pub home: String,
+    /// Unix seconds (UTC).
+    pub utc: i64,
+}
+
+/// The parsed schedule.
+#[derive(Debug, Default)]
+pub struct Schedule {
+    pub games: BTreeMap<i64, HashMap<String, TeamGame>>,
+    pub teams: BTreeSet<String>,
+    pub kickoffs: BTreeMap<i64, Vec<Kickoff>>,
 }
 
 impl SeasonData {
@@ -75,6 +96,78 @@ impl SeasonData {
 
     pub fn byes_by_week(&self) -> BTreeMap<i64, usize> {
         self.games.keys().map(|w| (*w, self.byes(*w))).collect()
+    }
+
+    /// First and last game day of a week (days since the epoch, Eastern).
+    pub fn game_days(&self, week: i64) -> Option<(i64, i64)> {
+        let days: Vec<i64> = self
+            .kickoffs
+            .get(&week)?
+            .iter()
+            .map(|k| (k.utc + super::clock::et_offset(k.utc) * 3600).div_euclid(86_400))
+            .collect();
+        Some((*days.iter().min()?, *days.iter().max()?))
+    }
+
+    /// Every game of the week has a final score.
+    pub fn week_final(&self, week: i64) -> bool {
+        self.games
+            .get(&week)
+            .is_some_and(|g| !g.is_empty() && g.values().all(|t| t.points_for.is_some()))
+    }
+
+    /// nflverse has published stats for the week.
+    pub fn has_stats(&self, week: i64) -> bool {
+        self.stats.keys().any(|(w, _)| *w == week)
+    }
+
+    /// Player details as they are now, for everyone in `ids`.
+    pub fn snapshot(&self, ids: impl IntoIterator<Item = String>) -> BTreeMap<String, PlayerInfo> {
+        ids.into_iter()
+            .map(|pid| {
+                let info = self.player_info(&pid, None);
+                (pid, info)
+            })
+            .collect()
+    }
+
+    /// One player's details; `row_team` (his team in that week's stats) wins
+    /// over Sleeper's current team.
+    fn player_info(&self, pid: &str, row_team: Option<&String>) -> PlayerInfo {
+        let raw = self.players.get(pid);
+        let position = raw.and_then(|p| p.position.clone()).unwrap_or_default();
+        let nfl_team = if position == "DEF" {
+            Some(pid.to_string())
+        } else {
+            row_team.cloned().or_else(|| raw.and_then(|p| p.team.clone()))
+        };
+        let last_name = raw.and_then(|p| p.last_name.clone()).unwrap_or_else(|| {
+            if position == "DEF" { pid.to_string() } else { String::new() }
+        });
+        let name = raw
+            .and_then(|p| p.full_name.clone())
+            .or_else(|| {
+                raw.map(|p| {
+                    format!(
+                        "{} {}",
+                        p.first_name.clone().unwrap_or_default(),
+                        p.last_name.clone().unwrap_or_default()
+                    )
+                    .trim()
+                    .to_string()
+                })
+            })
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| pid.to_string());
+        PlayerInfo {
+            name,
+            last_name,
+            position,
+            nfl_team,
+            number: raw.and_then(|p| p.number),
+            years_exp: raw.and_then(|p| p.years_exp),
+            draft_round: self.draft_rounds.get(pid).copied(),
+        }
     }
 
     /// The engine's lineups for a week of Sleeper matchups.
@@ -118,59 +211,29 @@ impl SeasonData {
             .collect()
     }
 
-    /// The week's context, with player details for everyone in `lineups`.
+    /// The week's context, with player details for everyone in `lineups`:
+    /// the draw-time snapshot when there is one (the NFL team still comes
+    /// from that week's stats, so a mid-week trade is followed).
     pub fn context(&self, week: i64, lineups: &[Lineup]) -> WeekContext {
         let mut players = HashMap::new();
         let mut stats = HashMap::new();
-        for pid in lineups
-            .iter()
-            .flat_map(|l| &l.slots)
-            .filter_map(|s| s.player_id.as_ref())
-        {
-            let raw = self.players.get(pid);
-            let gsis = self.gsis.get(pid);
-            let row = gsis.and_then(|g| self.stats.get(&(week, g.clone())));
+        let snapshot = self.snapshots.get(&week);
+        for pid in lineups.iter().flat_map(|l| &l.slots).filter_map(|s| s.player_id.as_ref()) {
+            let row = self.gsis.get(pid).and_then(|g| self.stats.get(&(week, g.clone())));
             if let Some((s, _)) = row {
                 stats.insert(pid.clone(), s.clone());
             }
-            let position = raw.and_then(|p| p.position.clone()).unwrap_or_default();
-            let nfl_team = if position == "DEF" {
-                Some(pid.clone())
-            } else {
-                row.map(|(_, team)| team.clone())
-                    .or_else(|| raw.and_then(|p| p.team.clone()))
+            let row_team = row.map(|(_, team)| team);
+            let mut info = match snapshot.and_then(|s| s.get(pid)) {
+                Some(snap) => snap.clone(),
+                None => self.player_info(pid, row_team),
             };
-            let last_name = if position == "DEF" {
-                raw.and_then(|p| p.last_name.clone())
-                    .unwrap_or_else(|| pid.clone())
-            } else {
-                raw.and_then(|p| p.last_name.clone()).unwrap_or_default()
-            };
-            players.insert(
-                pid.clone(),
-                PlayerInfo {
-                    name: raw
-                        .and_then(|p| p.full_name.clone())
-                        .or_else(|| {
-                            raw.map(|p| {
-                                format!(
-                                    "{} {}",
-                                    p.first_name.clone().unwrap_or_default(),
-                                    p.last_name.clone().unwrap_or_default()
-                                )
-                                .trim()
-                                .to_string()
-                            })
-                        })
-                        .unwrap_or_else(|| pid.clone()),
-                    last_name,
-                    position,
-                    nfl_team,
-                    number: raw.and_then(|p| p.number),
-                    years_exp: raw.and_then(|p| p.years_exp),
-                    draft_round: self.draft_rounds.get(pid).copied(),
-                },
-            );
+            if info.position != "DEF" {
+                if let Some(team) = row_team {
+                    info.nfl_team = Some(team.clone());
+                }
+            }
+            players.insert(pid.clone(), info);
         }
         WeekContext {
             week,
@@ -224,7 +287,7 @@ pub fn load_season(
             gsis.insert(pid.clone(), g.to_string());
         }
     }
-    let (games, nfl_teams) = parse_games(&games_csv, season)?;
+    let schedule = parse_games(&games_csv, season)?;
     let draft_rounds: HashMap<String, i64> = picks
         .iter()
         .map(|p| (p.player_id.clone(), p.round))
@@ -238,8 +301,10 @@ pub fn load_season(
         last_round,
         gsis,
         stats: parse_stats(&stats_csv)?,
-        games,
-        nfl_teams,
+        games: schedule.games,
+        nfl_teams: schedule.teams,
+        kickoffs: schedule.kickoffs,
+        snapshots: BTreeMap::new(),
     })
 }
 
@@ -354,11 +419,7 @@ pub fn is_standalone(weekday: &str, gameday: &str, gametime: &str) -> bool {
     weekday != "Sunday" || gameday.ends_with("-12-25") || gametime >= "19:00"
 }
 
-#[allow(clippy::type_complexity)]
-pub fn parse_games(
-    text: &str,
-    season: &str,
-) -> Result<(BTreeMap<i64, HashMap<String, TeamGame>>, BTreeSet<String>)> {
+pub fn parse_games(text: &str, season: &str) -> Result<Schedule> {
     let mut reader = csv::Reader::from_reader(text.as_bytes());
     let headers = reader.headers()?.clone();
     let col = |name: &str| headers.iter().position(|h| h == name);
@@ -383,8 +444,7 @@ pub fn parse_games(
             .trim()
             .to_string()
     };
-    let mut games: BTreeMap<i64, HashMap<String, TeamGame>> = BTreeMap::new();
-    let mut teams = BTreeSet::new();
+    let mut out = Schedule::default();
     for row in reader.records() {
         let row = row?;
         if get(&row, 0) != season || get(&row, 1) != "REG" {
@@ -400,7 +460,17 @@ pub fn parse_games(
         );
         let standalone = is_standalone(&get(&row, 4), &get(&row, 3), &get(&row, 5));
         let division = get(&row, 10) == "1";
-        let week_games = games.entry(week).or_default();
+        if let (Some(day), Some((h, m))) = (
+            super::clock::parse_date(&get(&row, 3)),
+            super::clock::parse_time(&get(&row, 5)),
+        ) {
+            out.kickoffs.entry(week).or_default().push(Kickoff {
+                away: away.clone(),
+                home: home.clone(),
+                utc: super::clock::et_to_utc(day, h, m),
+            });
+        }
+        let week_games = out.games.entry(week).or_default();
         week_games.insert(
             home.clone(),
             TeamGame {
@@ -423,8 +493,11 @@ pub fn parse_games(
                 division,
             },
         );
-        teams.insert(home);
-        teams.insert(away);
+        out.teams.insert(home);
+        out.teams.insert(away);
     }
-    Ok((games, teams))
+    for list in out.kickoffs.values_mut() {
+        list.sort_by_key(|k| k.utc);
+    }
+    Ok(out)
 }

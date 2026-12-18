@@ -4,6 +4,9 @@
 mod context;
 mod env;
 mod payloads;
+mod weird;
+
+pub use weird::WeirdSite;
 
 use std::fs;
 use std::path::Path;
@@ -24,6 +27,8 @@ pub struct SiteOptions<'a> {
     /// This season's path back to the site root: "" for the root call.
     pub site_root_prefix: &'a str,
     pub rivalries: &'a [Manager],
+    /// The Weird Rules tab (root season only).
+    pub weird: Option<&'a WeirdSite>,
 }
 
 /// Render one season into `output_dir`.
@@ -96,6 +101,10 @@ pub fn render_site(season: &SeasonSummary, output_dir: &Path, opts: &SiteOptions
     if !opts.rivalries.is_empty() {
         let rivalries = context::rivalries(opts.rivalries);
         pages.push(("rivalries.html".into(), "rivalries.html", rivalries));
+    }
+    if let Some(site) = opts.weird {
+        fs::create_dir_all(output_dir.join("weird"))?;
+        pages.extend(weird::pages(site));
     }
     let how = context::how_it_works(season);
     pages.push(("how-it-works.html".into(), "how_it_works.html", how));

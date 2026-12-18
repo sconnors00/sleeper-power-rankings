@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% import "_weird.html" as wr with context %}
+{% set active_page = "weird" %}
+{% block title %}Commissioner export &middot; {{ league_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="page-title">Commissioner export</h1>
+  <p class="lede">For each locked week, the number to enter for each team in Sleeper's commissioner score editor so Sleeper's winners match the Weird Rules winners. Where the lower score wins or there's no points total, the numbers are chosen to keep the right winner, not to be meaningful scores.</p>
+</div>
+{{ wr.subnav() }}
+{% for w in weeks %}
+<section id="week-{{ w.week }}">
+  {% call ui.section_head("Week " ~ w.week ~ ": " ~ w.rule.name) %}<span class="note-inline">Enter {{ w.how }}</span>{% endcall %}
+  {% if w.format == "free_for_all" %}
+  <p class="note">Chaos Bowl free-for-all: a side prize, nothing to enter in Sleeper.</p>
+  {% else %}
+  <div class="table-scroll">
+  <table class="data-table">
+    <thead><tr><th>Team</th><th class="num">Enter</th><th>Opponent</th><th class="num">Enter</th><th>Winner</th></tr></thead>
+    <tbody>
+    {% for r in w.results %}
+    <tr>
+      <td>{{ wteams[r.a].name }}</td><td class="num"><strong>{{ r.export_a | fmt2 }}</strong></td>
+      <td>{{ wteams[r.b].name }}</td><td class="num"><strong>{{ r.export_b | fmt2 }}</strong></td>
+      <td>{% if r.winner %}{{ wteams[r.winner].name }}{% else %}tie{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<section><p>No week has locked yet.</p></section>
+{% endfor %}
+{% endblock %}

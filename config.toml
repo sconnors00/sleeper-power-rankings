@@ -11,3 +11,11 @@ form_norm = 0.15
 
 [form]
 window = 3
+
+# Weird Rules: a second scoreboard where each week a drawn rule replaces normal
+# scoring. The draw seed must be secret for a real league: set the WEIRD_SEED
+# repository secret. `seed` here is for testing only.
+[weird]
+enabled = true
+seed = "test-league-not-secret"
+state_dir = "weird-state"

@@ -1073,3 +1073,26 @@ summary:has(.summary-aside)::after { margin-left: 0.75rem; }
 .trade-history + .trade-history { margin-top: 1rem; }
 .badge-verdict { background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border); text-transform: none; letter-spacing: 0; font-size: 0.78rem; }
 .trade-history h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+
+/* --- Weird Rules ---------------------------------------------------------- */
+.weird-nav { margin-bottom: 1rem; }
+.weird-nav a[aria-current="page"] { background: var(--accent); color: #fff; }
+.weird-kicker { margin: 0; color: var(--text-secondary); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.weird-rule h2 { font-size: 1.6rem; margin: 0.15rem 0 0.4rem; }
+.weird-desc { font-size: 1.05rem; margin: 0 0 0.5rem; }
+.weird-strategy { margin: 0 0 0.5rem; }
+.badge { display: inline-block; font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); margin-right: 0.25rem; }
+.badge-live { border-color: var(--accent); color: var(--accent); }
+.weird-winner { font-weight: 700; }
+.weird-dropped td { color: var(--text-secondary); }
+.weird-how { font-size: 0.85rem; color: var(--text-secondary); }
+.weird-good td:nth-child(3) { color: var(--good, #1a7f37); font-weight: 600; }
+.weird-bad td:nth-child(3) { color: var(--bad, #c62828); font-weight: 600; }
+.weird-team summary, .weird-matchup-live summary { cursor: pointer; padding: 0.4rem 0; }
+.weird-matchup-live { border-bottom: 1px solid var(--border); padding: 0.25rem 0; }
+.weird-matchup-live summary { font-size: 1.05rem; }
+.weird-results { padding-left: 1.2rem; }
+.weird-results li { margin: 0.2rem 0; }
+.weird-cutline td { border-bottom: 2px solid var(--accent); }
+.weird-hash { word-break: break-all; font-size: 0.8rem; }
+.weird-log { margin-top: 0.5rem; font-size: 0.9rem; }

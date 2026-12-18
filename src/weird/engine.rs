@@ -767,3 +767,96 @@ pub fn normal_points_from_stats(s: &RawStats, info: &PlayerInfo, scoring: &Scori
         + s.st_td * scoring.get("st_td")
         + s.fum_rec_td * scoring.get("fum_rec_td")
 }
+
+/// What a player is worth under the rule, before games: the multiplier when
+/// the rule has one, and a short note ("x2, away at KC"). For the rule
+/// preview, so managers can set lineups.
+pub fn preview(draw: &RuleDraw, info: &PlayerInfo, game: Option<&TeamGame>, last_round: i64) -> (Option<f64>, String) {
+    let team = info.nfl_team.clone().unwrap_or_else(|| "FA".to_string());
+    let vs = |g: &TeamGame| {
+        if g.home {
+            format!("vs {}", g.opponent)
+        } else {
+            format!("at {}", g.opponent)
+        }
+    };
+    let one = |note: String| (Some(1.0), note);
+    if rule_info(draw.rule).needs_raw_stats {
+        if info.is_kdef() {
+            return one("normal scoring".into());
+        }
+        let how = match draw.rule {
+            RuleId::TdOrBust => "6 per TD, nothing else",
+            RuleId::YardsOnly => "1 per 10 rush/rec yds, 1 per 25 pass yds",
+            RuleId::GroundAndPound => "rushing only: 1 per 10 yds, 6 per TD",
+            RuleId::FirstDownMachine => "2 per rush/rec 1st down, 0.5 per passing",
+            RuleId::AirRaid => "passing and receiving only",
+            _ => "1 per carry, catch or completion",
+        };
+        return (None, how.into());
+    }
+    if game.is_none() && !matches!(draw.rule, RuleId::LateRoundHeroes | RuleId::RookieWeek | RuleId::ScrabbleWeek | RuleId::JerseyRoulette | RuleId::FlexCaptain) {
+        return match draw.rule {
+            RuleId::OppositeDay => (None, "bye: counts as 25 if started".into()),
+            _ => (Some(0.0), "bye".into()),
+        };
+    }
+    match draw.rule {
+        RuleId::OppositeDay => (None, "lower is better; a 0 counts as 25".into()),
+        RuleId::Highlander => (None, "counts only if he's your top scorer".into()),
+        RuleId::WeakestLink if info.is_kdef() => (Some(0.0), "ignored".into()),
+        RuleId::WeakestLink => (None, "your score, if he's your lowest starter".into()),
+        RuleId::RobinHood => (None, "if he's your top scorer, his points go to the opponent".into()),
+        RuleId::SlotBattles => (None, "compared with the opponent's player in the same slot".into()),
+        RuleId::PriceIsRight => (None, format!("counts toward the {} target", draw.target)),
+        RuleId::Spotlight if draw.spotlight.as_deref() == Some(info.position.as_str()) => {
+            (Some(3.0), format!("x3, {} in the spotlight", info.position))
+        }
+        RuleId::Spotlight => one("x1".into()),
+        RuleId::RoadWarriors => match game {
+            Some(g) if g.home => (Some(0.5), format!("x0.5, home {}", vs(g))),
+            Some(g) => (Some(2.0), format!("x2, away {}", vs(g))),
+            None => (Some(0.0), "bye".into()),
+        },
+        RuleId::GarbageTime => (None, format!("scores only if {team} loses ({})", game.map(vs).unwrap_or_default())),
+        RuleId::WinnersOnly => (None, format!("scores only if {team} wins ({})", game.map(vs).unwrap_or_default())),
+        RuleId::TeamSpirit => (None, format!("scores {team}'s points ({})", game.map(vs).unwrap_or_default())),
+        RuleId::PrimeTime => match game {
+            Some(g) if g.standalone => (Some(3.0), format!("x3, standalone game {}", vs(g))),
+            _ => one("x1".into()),
+        },
+        RuleId::LateRoundHeroes => {
+            let (round, why) = match info.draft_round {
+                Some(r) => (r, format!("round {r}")),
+                None => (last_round, "waiver add".to_string()),
+            };
+            let m = round2(1.0 + 0.1 * (round - 1) as f64);
+            (Some(m), format!("x{m}, {why}"))
+        }
+        RuleId::RookieWeek if info.years_exp == Some(0) && info.position != "DEF" => (Some(3.0), "x3, rookie".into()),
+        RuleId::RookieWeek => one("x1".into()),
+        RuleId::DivisionRivals => match game {
+            Some(g) if g.division => (Some(2.0), format!("x2, division game {}", vs(g))),
+            _ => one("x1".into()),
+        },
+        RuleId::MutuallyAssuredDestruction => (None, format!("0 if your opponent also starts a {team} player")),
+        RuleId::FlexCaptain => (None, "x3 in the FLEX, x0.5 anywhere else".into()),
+        RuleId::JerseyRoulette => {
+            if info.position == "DEF" {
+                return one("DEF always counts".into());
+            }
+            let want = draw.parity.unwrap_or(Parity::Odd);
+            match info.number {
+                Some(n) if (n % 2 == 0) == (want == Parity::Even) => one(format!("#{n} scores")),
+                Some(n) => (Some(0.0), format!("#{n}: 0")),
+                None => (Some(0.0), "no number: 0".into()),
+            }
+        }
+        RuleId::ScrabbleWeek => {
+            let word = scrabble_name(&info.last_name);
+            let v = scrabble_value(&word);
+            (Some(v as f64 / 10.0), format!("x{}, {word} = {v}", v as f64 / 10.0))
+        }
+        _ => one(String::new()),
+    }
+}

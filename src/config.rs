@@ -20,6 +20,7 @@ pub struct Config {
     pub site_url: Option<String>,
     pub weights: PartialWeights,
     pub form: FormConfig,
+    pub weird: crate::weird::job::WeirdConfig,
 }
 
 fn string_or_integer<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {

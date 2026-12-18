@@ -10,6 +10,7 @@
   ("trades", "trades.html", "Trades"),
   ("draft", "draft.html", "Draft"),
   ("rivalries", "rivalries.html", "Rivalries"),
+  ("weird", "weird/index.html", "Weird Rules"),
   ("how", "how-it-works.html", "How it works"),
 ] %}
 <!doctype html>
@@ -97,5 +98,6 @@
 <script src="{{ asset_prefix }}data.js?v={{ asset_version }}"></script>
 {% endif %}
 <script src="{{ asset_prefix }}static/app.js?v={{ asset_version }}"></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

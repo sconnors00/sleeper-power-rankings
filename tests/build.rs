@@ -46,6 +46,7 @@ fn render(season: &SeasonSummary, out: &Path) {
         all_seasons: &all,
         site_root_prefix: "",
         rivalries: &rivalries,
+        weird: None,
     };
     render_site(season, out, &opts).expect("site renders");
 }

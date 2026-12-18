@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% import "_weird.html" as wr with context %}
+{% set active_page = "weird" %}
+{% block title %}Weird Rules standings &middot; {{ league_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="page-title">Weird Rules standings</h1>
+  <p class="lede">Wins and losses count only rule weeks ({{ weeks_played }} of {{ regular_weeks }} regular-season weeks locked). Points for and against are normal scoring, and break ties in the standings.</p>
+</div>
+{{ wr.subnav() }}
+<section>
+  {% call ui.section_head("Standings") %}<span class="note-inline">Top {{ playoff_teams }} make the playoffs{% if byes %}; top {{ byes }} get a bye{% endif %}</span>{% endcall %}
+  <div class="table-scroll">
+  <table class="data-table sortable">
+    <thead><tr><th>Team</th><th>Record</th><th class="num">Win %</th><th class="num">PF</th><th class="num">PA</th><th>Playoffs</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr data-roster="{{ r.roster_id }}"{% if r.seed and r.seed == playoff_teams %} class="weird-cutline"{% endif %}>
+      {{ ui.team_cell(wteams[r.roster_id], rank=loop.index) }}
+      <td data-sort="{{ r.win_pct }}">{{ r.record }}</td>
+      <td class="num">{{ r.win_pct | pct }}</td>
+      <td class="num">{{ r.pf | fmt2 }}</td>
+      <td class="num">{{ r.pa | fmt2 }}</td>
+      <td>{% if r.seed %}Seed {{ r.seed }}{% if r.bye %} &middot; bye{% endif %}{% else %}<span class="note-inline">out</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="note">The playoff picture is as of today: seeds by rule-week record, then normal-scoring points for.</p>
+</section>
+{% endblock %}

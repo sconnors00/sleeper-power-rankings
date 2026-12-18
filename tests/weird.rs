@@ -590,7 +590,10 @@ fn nflverse_files_parse() {
         2026,REG,1,2026-09-10,Thursday,20:20,LA,20,SEA,24,1\n\
         2026,REG,1,2026-09-13,Sunday,13:00,NYJ,,BUF,,1\n\
         2026,WC,19,2027-01-10,Sunday,13:00,KC,30,BUF,20,0\n";
-    let (weeks, teams) = parse_games(games, "2026").unwrap();
+    let schedule = parse_games(games, "2026").unwrap();
+    let (weeks, teams) = (&schedule.games, &schedule.teams);
+    // 20:20 EDT on 10 Sep 2026 = 00:20 UTC on the 11th.
+    assert_eq!(schedule.kickoffs[&1][0].utc, 1_789_086_000);
     assert_eq!(teams.len(), 4);
     let w1 = &weeks[&1];
     assert!(w1["LAR"].standalone && !w1["LAR"].home && w1["LAR"].division);

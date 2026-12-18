@@ -1,0 +1,52 @@
+{#- Weird Rules shared pieces. Import with
+    {% import "_weird.html" as wr with context %} -#}
+
+{# The tab's own page links. #}
+{% macro subnav() -%}
+<nav class="page-toc weird-nav" aria-label="Weird Rules pages">
+  {% for key, page, label in [("index", "index.html", "This week"), ("standings", "standings.html", "Standings"), ("history", "history.html", "Rule history"), ("commish", "commish.html", "Commissioner")] %}
+  <a href="{{ page }}"{% if weird_page == key %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{%- endmacro %}
+
+{# "Spotlight: QB", "Jersey Roulette: odd" #}
+{% macro rule_title(rule, draw) -%}
+{{ rule.name }}{% if draw.spotlight %}: {{ draw.spotlight }}{% elif draw.parity %}: {{ draw.parity }} numbers{% elif rule.id == "price_is_right" %} (target {{ draw.target | int }}){% endif %}
+{%- endmacro %}
+
+{# Badges for when a rule's score is final. #}
+{% macro rule_badges(rule) -%}
+{% if rule.liveness == "live" %}<span class="badge badge-live">Live scoring</span>
+{%- elif rule.liveness == "game_results" %}<span class="badge">Final after games (needs NFL results)</span>
+{%- else %}<span class="badge">Final after games (needs raw stats)</span>{% endif %}
+{% if not rule.playoff_safe %}<span class="badge">Regular season only</span>{% endif %}
+{%- endmacro %}
+
+{# How a game was decided, when not by the rule itself. #}
+{% macro decided(d) -%}
+{% if d == "normal_scoring" %}<span class="note-inline">tied; normal scoring decided it</span>
+{%- elif d == "slot_total" %}<span class="note-inline">equal slots; total points decided it</span>
+{%- elif d == "tie" %}<span class="note-inline">tie</span>{% endif %}
+{%- endmacro %}
+
+{# One team's per-player breakdown. #}
+{% macro breakdown(t) -%}
+<div class="table-scroll">
+<table class="data-table weird-breakdown">
+  <thead><tr><th>Slot</th><th>Player</th><th class="num">Base</th><th class="num">Rule</th><th>How</th></tr></thead>
+  <tbody>
+  {% for l in t.lines %}
+  <tr{% if not l.counts %} class="weird-dropped"{% endif %}>
+    <td>{{ l.slot }}</td>
+    <td>{{ l.name }}{% if l.nfl_team %} <span class="note-inline">{{ l.position }} {{ l.nfl_team }}</span>{% endif %}</td>
+    <td class="num">{{ l.base | fmt2 }}</td>
+    <td class="num">{% if l.counts %}{{ l.points | fmt2 }}{% else %}<s>{{ l.points | fmt2 }}</s>{% endif %}</td>
+    <td class="weird-how">{{ l.note }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><td colspan="3">{{ t.summary or "Total" }}</td><td class="num"><strong>{{ t.score | fmt2 }}</strong></td><td class="note-inline">normal {{ t.normal | fmt2 }}</td></tr></tfoot>
+</table>
+</div>
+{%- endmacro %}

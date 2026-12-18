@@ -70,6 +70,18 @@ enum Command {
 
 #[derive(Subcommand)]
 enum WeirdCommand {
+    /// The Tuesday job: lock finished weeks, draw the next rule, save the state.
+    Tick {
+        /// Sleeper league id override (default: [weird] league_id, then the site's).
+        #[arg(long)]
+        league: Option<String>,
+        /// Pretend it's this UTC time (e.g. 2026-09-08T17:00:00Z).
+        #[arg(long)]
+        now: Option<String>,
+        /// Where the state lives (default: [weird] state_dir, then weird-state/).
+        #[arg(long)]
+        state_dir: Option<PathBuf>,
+    },
     /// Score every rule against finished weeks and print a Markdown report.
     Backtest {
         /// Sleeper league id override (repeat for several seasons).
@@ -140,6 +152,36 @@ fn run(cli: Cli) -> Result<()> {
             println!("{text}");
             Ok(())
         }
+        Command::Weird(WeirdCommand::Tick {
+            league,
+            now,
+            state_dir,
+        }) => {
+            let config = Config::load(Path::new(CONFIG_PATH))?;
+            let wcfg = &config.weird;
+            let league_id = match league.or_else(|| wcfg.league_id.clone().filter(|s| !s.is_empty())) {
+                Some(id) => id,
+                None => resolve_league_id(None, &config)?,
+            };
+            let now = match now {
+                Some(text) => ffpr::weird::clock::parse_utc(&text)
+                    .ok_or_else(|| UsageError(format!("--now {text}: expected 2026-09-08T17:00:00Z")))?,
+                None => ffpr::weird::clock::now(),
+            };
+            let dir = state_dir.unwrap_or_else(|| wcfg.state_dir());
+            let client = SleeperClient::new(DATA_DIR);
+            let report = ffpr::weird::job::run_tick(&client, &league_id, wcfg, &dir, now)?;
+            for line in &report.changed {
+                println!("{line}");
+            }
+            for line in &report.waiting {
+                println!("waiting: {line}");
+            }
+            if report.changed.is_empty() && report.waiting.is_empty() {
+                println!("nothing due");
+            }
+            Ok(())
+        }
         Command::Weird(WeirdCommand::Backtest {
             league,
             include_previous,
@@ -185,10 +227,18 @@ fn build(
     let rivalries = ffpr::compute::rivalries::build_rivalries(&all);
 
     let site = PathBuf::from(SITE_DIR);
+    let weird = ffpr::weird::job::load_site(
+        &client,
+        &config.weird,
+        &league_id,
+        &config.weird.state_dir(),
+    )
+    .context("building the Weird Rules tab")?;
     let opts_root = SiteOptions {
         all_seasons: &all_seasons,
         site_root_prefix: "",
         rivalries: &rivalries,
+        weird: weird.as_ref(),
     };
     render_site(&all[0], &site, &opts_root)?;
     for s in &all {
@@ -197,6 +247,7 @@ fn build(
             all_seasons: &all_seasons,
             site_root_prefix: "../",
             rivalries: &rivalries,
+            weird: None,
         };
         render_site(s, &dir, &opts).with_context(|| format!("rendering {}", dir.display()))?;
     }

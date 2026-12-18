@@ -5,7 +5,7 @@
 use minijinja::value::ValueKind;
 use minijinja::{AutoEscape, Environment, Error, ErrorKind, Output, State, Value};
 
-const TEMPLATES: [(&str, &str); 13] = [
+const TEMPLATES: [(&str, &str); 19] = [
     ("base.html", include_str!("../../templates/base.html")),
     ("_macros.html", include_str!("../../templates/_macros.html")),
     (
@@ -31,11 +31,18 @@ const TEMPLATES: [(&str, &str); 13] = [
         "how_it_works.html",
         include_str!("../../templates/how_it_works.html"),
     ),
+    ("_weird.html", include_str!("../../templates/_weird.html")),
+    ("weird_index.html", include_str!("../../templates/weird_index.html")),
+    ("weird_standings.html", include_str!("../../templates/weird_standings.html")),
+    ("weird_history.html", include_str!("../../templates/weird_history.html")),
+    ("weird_commish.html", include_str!("../../templates/weird_commish.html")),
+    ("weird_week.html", include_str!("../../templates/weird_week.html")),
 ];
 
-pub const STATIC_FILES: [(&str, &[u8]); 2] = [
+pub const STATIC_FILES: [(&str, &[u8]); 3] = [
     ("app.js", include_bytes!("../../static/app.js")),
     ("style.css", include_bytes!("../../static/style.css")),
+    ("weird-live.js", include_bytes!("../../static/weird-live.js")),
 ];
 
 pub fn environment() -> Environment<'static> {

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% import "_weird.html" as wr with context %}
+{% set active_page = "weird" %}
+{% block title %}Weird Rules &middot; {{ league_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="page-title">Weird Rules{% if week %}: Week {{ week }}{% endif %}</h1>
+  <p class="lede">Every Tuesday at noon ET a rule is drawn that changes how the week's matchups are scored. Sleeper still runs lineups, waivers and trades; this page is the scoreboard.</p>
+</div>
+{{ wr.subnav() }}
+
+{% if not week %}
+<section><p>No rule has been drawn yet. The first draw is the Tuesday before Week 1.</p></section>
+{% else %}
+<section class="weird-rule" id="rule">
+  <p class="weird-kicker">Week {{ week }}{% if format == "free_for_all" %} &middot; Chaos Bowl free-for-all{% elif is_playoffs %} &middot; playoffs{% endif %}</p>
+  <h2>{{ wr.rule_title(rule, draw) }}</h2>
+  <p class="weird-desc">{{ rule.description }}</p>
+  <p class="weird-strategy"><strong>Strategy:</strong> {{ rule.strategy }}</p>
+  <p>{{ wr.rule_badges(rule) }}</p>
+  {% if format == "free_for_all" %}<p class="note">Free-for-all: every team is ranked against every other; the top score wins the Chaos Bowl.</p>{% endif %}
+  <p class="note">Drawn {{ drawn_at }}. {% if locked %}Final results are <a href="{{ asset_prefix }}{{ week_url }}">locked</a>.{% endif %}</p>
+</section>
+
+<section id="live">
+  {% call ui.section_head("Scoreboard") %}<span class="note-inline weird-live-status" aria-live="polite"></span>{% endcall %}
+  <div class="weird-live" data-week="{{ week }}">
+    <noscript><p class="note">The live scoreboard needs JavaScript. Final results appear under Rule history once the week locks.</p></noscript>
+  </div>
+  <script type="application/json" id="weird-live-data">{{ live_json }}</script>
+</section>
+
+<section id="preview">
+  {% call ui.section_head("Rule preview") %}<span class="note-inline">What every rostered player is worth under this rule</span>{% endcall %}
+  <div class="card-row weird-preview">
+  {% for t in preview %}
+  <details class="weird-team" data-roster="{{ t.roster_id }}">
+    <summary>{{ ui.team_inline(wteams[t.roster_id]) }}</summary>
+    <table class="data-table">
+      <thead><tr><th>Player</th><th>Pos</th><th class="num">x</th><th>Under this rule</th></tr></thead>
+      <tbody>
+      {% for p in t.players %}
+      <tr{% if p.tone %} class="weird-{{ p.tone }}"{% endif %}>
+        <td>{{ p.name }} <span class="note-inline">{{ p.nfl_team }}</span></td>
+        <td>{{ p.position }}</td>
+        <td class="num">{% if p.mult is not none %}{{ p.mult }}{% else %}&ndash;{% endif %}</td>
+        <td>{{ p.note }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset_prefix }}static/weird.js?v={{ asset_version }}"></script>
+<script src="{{ asset_prefix }}static/weird-live.js?v={{ asset_version }}"></script>
+{% endblock %}

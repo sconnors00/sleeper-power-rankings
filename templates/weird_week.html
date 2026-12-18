@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% import "_weird.html" as wr with context %}
+{% set active_page = "weird" %}
+{% block title %}Weird Rules week {{ week }} &middot; {{ league_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1 class="page-title">Week {{ week }}: {{ wr.rule_title(rule, draw) }}</h1>
+  <p class="lede">{{ rule.description }}</p>
+  <p class="note">Locked {{ locked_at }}. These are the official results; later stat corrections don't change them.</p>
+</div>
+{{ wr.subnav() }}
+<nav class="pager" aria-label="Weird Rules weeks">
+  {% if prev_week %}<a class="pager-prev" href="week-{{ prev_week }}.html" rel="prev">&lsaquo; Week {{ prev_week }}</a>{% endif %}
+  {% if next_week %}<a class="pager-next" href="week-{{ next_week }}.html" rel="next">Week {{ next_week }} &rsaquo;</a>{% endif %}
+</nav>
+
+{% if format == "free_for_all" %}
+<section>
+  <h2>Chaos Bowl</h2>
+  <table class="data-table">
+    <thead><tr><th>Team</th><th class="num">Score</th><th class="num">Normal</th></tr></thead>
+    <tbody>
+    {% for r in ffa %}
+    <tr data-roster="{{ r.roster_id }}">{{ ui.team_cell(wteams[r.roster_id], rank=r.rank) }}<td class="num">{{ r.score | fmt2 }}</td><td class="num">{{ r.normal | fmt2 }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% for t in unpaired %}
+<section><h2>{{ wteams[t.roster_id].name }}</h2>{{ wr.breakdown(t) }}</section>
+{% endfor %}
+{% else %}
+{% for m in matchups %}
+{% set a, b = m.teams %}
+<section class="weird-matchup">
+  <h2>
+    <span{% if m.winner == a.roster_id %} class="weird-winner"{% endif %}>{{ wteams[a.roster_id].name }} {{ a.score | fmt2 }}</span>
+    &ndash;
+    <span{% if m.winner == b.roster_id %} class="weird-winner"{% endif %}>{{ wteams[b.roster_id].name }} {{ b.score | fmt2 }}</span>
+  </h2>
+  {{ wr.decided(m.decided_by) }}
+  <div class="card-row">
+    <div><h3>{{ wteams[a.roster_id].name }}</h3>{{ wr.breakdown(a) }}</div>
+    <div><h3>{{ wteams[b.roster_id].name }}</h3>{{ wr.breakdown(b) }}</div>
+  </div>
+</section>
+{% endfor %}
+{% for t in unpaired %}
+<section><h2>{{ wteams[t.roster_id].name }} (no opponent)</h2>{{ wr.breakdown(t) }}</section>
+{% endfor %}
+{% endif %}
+{% endblock %}
