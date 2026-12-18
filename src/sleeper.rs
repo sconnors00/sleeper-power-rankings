@@ -303,6 +303,13 @@ impl SleeperClient {
         &self,
         url: &str,
     ) -> std::result::Result<Value, (SleeperError, Option<u16>)> {
+        let body = self.fetch_bytes(url)?;
+        serde_json::from_slice(&body)
+            .map_err(|e| (SleeperError(format!("GET {url} bad JSON: {e}")), None))
+    }
+
+    /// The raw response body, or the error with the HTTP status if there was one.
+    fn fetch_bytes(&self, url: &str) -> std::result::Result<Vec<u8>, (SleeperError, Option<u16>)> {
         let response = self.agent_for(url).get(url).call().map_err(|e| {
             let status = match &e {
                 ureq::Error::Status(code, _) => Some(*code),
@@ -318,8 +325,41 @@ impl SleeperClient {
             .take(MAX_RESPONSE_BYTES)
             .read_to_end(&mut body)
             .map_err(|e| (SleeperError(format!("GET {url} unreadable: {e}")), None))?;
-        serde_json::from_slice(&body)
-            .map_err(|e| (SleeperError(format!("GET {url} bad JSON: {e}")), None))
+        Ok(body)
+    }
+
+    /// A text file from any URL (the nflverse CSVs), cached at `data/<cache>`.
+    /// A cached copy younger than `max_age` (or any age, for `None`) is used
+    /// without asking the network; a failed fetch falls back to the cache.
+    pub fn get_text(&self, url: &str, cache: &str, max_age: Option<Duration>) -> Result<String> {
+        let path = self.data_dir.join(cache);
+        if let Ok(meta) = fs::metadata(&path) {
+            let fresh = max_age.is_none_or(|max| {
+                meta.modified()
+                    .ok()
+                    .and_then(|m| SystemTime::now().duration_since(m).ok())
+                    .is_none_or(|age| age < max)
+            });
+            if fresh {
+                return fs::read_to_string(&path)
+                    .map_err(|e| SleeperError(format!("cannot read {}: {e}", path.display())));
+            }
+        }
+        match self.fetch_bytes(url) {
+            Ok(body) => {
+                let text = String::from_utf8(body)
+                    .map_err(|e| SleeperError(format!("GET {url} is not UTF-8: {e}")))?;
+                if let Some(parent) = path.parent() {
+                    create_dir(parent)?;
+                }
+                fs::write(&path, &text)
+                    .map_err(|e| SleeperError(format!("cannot write {}: {e}", path.display())))?;
+                Ok(text)
+            }
+            Err(_) if path.exists() => fs::read_to_string(&path)
+                .map_err(|e| SleeperError(format!("cannot read {}: {e}", path.display()))),
+            Err((err, _)) => Err(SleeperError(format!("{err} and no cache available"))),
+        }
     }
 
     fn fetch(&self, path: &str) -> Result<Value> {

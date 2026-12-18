@@ -92,6 +92,9 @@ pub struct League {
     pub draft_id: Option<String>,
     #[serde(default)]
     pub metadata: Option<LeagueMetadata>,
+    /// Points per stat, by Sleeper key (`pass_yd`, `rec`, ...).
+    #[serde(default, deserialize_with = "nullable")]
+    pub scoring_settings: HashMap<String, f64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -273,6 +276,14 @@ pub struct RawPlayer {
     pub team: Option<String>,
     pub search_rank: Option<Value>,
     pub injury_status: Option<String>,
+    /// Jersey number (Sleeper sends it as a number or a string).
+    #[serde(deserialize_with = "lenient_int")]
+    pub number: Option<i64>,
+    /// NFL seasons before this one (0 = rookie).
+    #[serde(deserialize_with = "lenient_int")]
+    pub years_exp: Option<i64>,
+    /// The NFL's player id, when Sleeper has it (nflverse keys stats by it).
+    pub gsis_id: Option<String>,
 }
 
 impl RawPlayer {

@@ -199,6 +199,33 @@ rankings (if there was a season before them), but never a provisional week,
 playoff odds or a trade calculator -- those only make sense for the current,
 in-progress season.
 
+## Weird Rules (work in progress)
+
+A second scoreboard for a league where each week a drawn rule replaces normal
+scoring (`src/weird/`). So far:
+
+- `rules.rs` -- the 25 rules as data (description, strategy hint,
+  playoff-safe, needs raw stats, needs an opponent).
+- `engine.rs` -- pure scoring: lineups (Sleeper's ordered starters and their
+  points), nflverse raw stats, the NFL schedule and player metadata in;
+  rule scores, a per-player breakdown, winners (ties go to normal scoring)
+  and commissioner-editor values that give Sleeper the same winners out.
+- `draw.rs` -- the seeded, logged weekly draw without replacement (playoff
+  weeks exclude the rules that aren't playoff-safe; Jersey Roulette is
+  redrawn on weeks with 6+ NFL teams on bye; week 18 is a free-for-all
+  Chaos Bowl under a rule nobody has played yet that works without an
+  opponent).
+- `data.rs` -- Sleeper + nflverse (`stats_player_week_<season>.csv`,
+  `games.csv`) + DynastyProcess's Sleeper-to-NFL id map, cached under
+  `data/nflverse/`.
+
+```bash
+ffpr weird backtest --include-previous   # every rule on every finished week, as Markdown
+```
+
+The latest report is in `docs/weird-rules-backtest.md`. Pages, the weekly
+draw-and-lock job and the live scoreboard come next.
+
 ## Weekly flow
 
 A GitHub Actions schedule rebuilds and republishes the site every Tuesday

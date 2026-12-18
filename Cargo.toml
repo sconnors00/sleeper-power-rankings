@@ -9,6 +9,7 @@ default-run = "ffpr"
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+csv = "1"
 indexmap = { version = "2", features = ["serde"] }
 minijinja = "2"
 # The same rustls (ring provider) and root store ureq uses, to add CAs from

@@ -63,6 +63,28 @@ enum Command {
         #[arg(long)]
         season: Option<String>,
     },
+    /// Weird Rules scoring.
+    #[command(subcommand)]
+    Weird(WeirdCommand),
+}
+
+#[derive(Subcommand)]
+enum WeirdCommand {
+    /// Score every rule against finished weeks and print a Markdown report.
+    Backtest {
+        /// Sleeper league id override (repeat for several seasons).
+        #[arg(long)]
+        league: Vec<String>,
+        /// Also backtest the league's previous season.
+        #[arg(long)]
+        include_previous: bool,
+        /// Only weeks up to this one.
+        #[arg(long)]
+        through: Option<i64>,
+        /// Seeds to draw when checking the draw's constraints.
+        #[arg(long, default_value_t = 2000)]
+        draw_seeds: u64,
+    },
 }
 
 fn main() -> ExitCode {
@@ -116,6 +138,32 @@ fn run(cli: Cli) -> Result<()> {
             let client = SleeperClient::new(DATA_DIR);
             let text = pipeline::blurb(&client, &league_id, week, season.as_deref(), &settings)?;
             println!("{text}");
+            Ok(())
+        }
+        Command::Weird(WeirdCommand::Backtest {
+            league,
+            include_previous,
+            through,
+            draw_seeds,
+        }) => {
+            let config = Config::load(Path::new(CONFIG_PATH))?;
+            let mut ids = league;
+            if ids.is_empty() {
+                ids.push(resolve_league_id(None, &config)?);
+            }
+            let client = SleeperClient::new(DATA_DIR);
+            if include_previous {
+                let league: ffpr::raw::League =
+                    serde_json::from_value(client.get_league(&ids[0])?)?;
+                if let Some(prev) = league.previous_league_id.filter(|p| !p.is_empty()) {
+                    ids.push(prev);
+                }
+            }
+            let mut loaded = Vec::new();
+            for id in &ids {
+                loaded.push(ffpr::weird::backtest::load(&client, id, through)?);
+            }
+            print!("{}", ffpr::weird::backtest::report(&loaded, draw_seeds));
             Ok(())
         }
     }
