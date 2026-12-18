@@ -32,7 +32,11 @@ pub struct WeirdConfig {
 
 impl WeirdConfig {
     pub fn state_dir(&self) -> PathBuf {
-        PathBuf::from(self.state_dir.clone().unwrap_or_else(|| "weird-state".into()))
+        PathBuf::from(
+            self.state_dir
+                .clone()
+                .unwrap_or_else(|| "weird-state".into()),
+        )
     }
 }
 
@@ -50,7 +54,11 @@ pub struct LeagueInputs {
 
 impl LeagueInputs {
     pub fn rostered(&self) -> Vec<String> {
-        let mut ids: Vec<String> = self.rosters.iter().flat_map(|r| r.players.clone()).collect();
+        let mut ids: Vec<String> = self
+            .rosters
+            .iter()
+            .flat_map(|r| r.players.clone())
+            .collect();
         ids.sort();
         ids.dedup();
         ids
@@ -72,7 +80,11 @@ pub fn load_league(client: &SleeperClient, league_id: &str) -> Result<LeagueInpu
     let players: PlayerMap = parse(client.get_players()?)?;
     let rosters: Vec<RawRoster> = parse(client.get_rosters(league_id, &season)?)?;
     let picks: Vec<RawPick> = match league.draft_id.as_deref().filter(|d| !d.is_empty()) {
-        Some(id) => client.get_draft_picks(id, true).ok().and_then(|v| parse(v).ok()).unwrap_or_default(),
+        Some(id) => client
+            .get_draft_picks(id, true)
+            .ok()
+            .and_then(|v| parse(v).ok())
+            .unwrap_or_default(),
         None => Vec::new(),
     };
     let data = load_season(
@@ -84,7 +96,12 @@ pub fn load_league(client: &SleeperClient, league_id: &str) -> Result<LeagueInpu
         league.roster_positions.clone(),
         &picks,
     )?;
-    Ok(LeagueInputs { league, season, data, rosters })
+    Ok(LeagueInputs {
+        league,
+        season,
+        data,
+        rosters,
+    })
 }
 
 /// The draw seed: WEIRD_SEED, else `[weird] seed` (development only).
@@ -93,7 +110,12 @@ pub fn seed(cfg: &WeirdConfig) -> Result<(u64, String)> {
         .ok()
         .filter(|s| !s.is_empty())
         .or_else(|| cfg.seed.clone().filter(|s| !s.is_empty()))
-        .ok_or_else(|| UsageError("No Weird Rules seed: set WEIRD_SEED (or [weird] seed in config.toml for testing).".into()))?;
+        .ok_or_else(|| {
+            UsageError(
+                "No Weird Rules seed: set WEIRD_SEED (or [weird] seed in config.toml for testing)."
+                    .into(),
+            )
+        })?;
     Ok(seed_from_secret(&secret))
 }
 
@@ -112,7 +134,8 @@ pub fn run_tick(
     let mut inputs = load_league(client, league_id)?;
     let (seed, commit) = seed(cfg)?;
     let path = state::state_path(state_dir, &inputs.season, league_id);
-    let mut st = state::load(&path)?.unwrap_or_else(|| SeasonState::new(league_id, &inputs.season, &commit));
+    let mut st =
+        state::load(&path)?.unwrap_or_else(|| SeasonState::new(league_id, &inputs.season, &commit));
     if st.seed_sha256 != commit {
         return Err(UsageError(format!(
             "The seed doesn't match the one {} was started with (sha256 {}).",
@@ -140,7 +163,12 @@ pub fn run_tick(
     };
     let report = tick(
         &mut st,
-        TickInput { data: &mut inputs.data, cfg: &draw_cfg, rostered, matchups: &fetch },
+        TickInput {
+            data: &mut inputs.data,
+            cfg: &draw_cfg,
+            rostered,
+            matchups: &fetch,
+        },
         now,
     )?;
     if !report.changed.is_empty() || !path.exists() {
@@ -160,7 +188,11 @@ pub fn load_site(
     if !cfg.enabled {
         return Ok(None);
     }
-    let league_id = cfg.league_id.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| site_league.to_string());
+    let league_id = cfg
+        .league_id
+        .clone()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| site_league.to_string());
     let league: League = parse(client.get_league(&league_id)?)?;
     let path = state::state_path(state_dir, &league.season, &league_id);
     let Some(st) = state::load(&path)? else {

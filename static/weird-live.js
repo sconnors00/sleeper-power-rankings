@@ -8,6 +8,7 @@
   "use strict";
   var POLL_MS = 90 * 1000;
   var API = "https://api.sleeper.app/v1";
+  var SHORT = { SUPER_FLEX: "SF", REC_FLEX: "W/T", WRRB_FLEX: "W/R" };
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -40,7 +41,7 @@
     var table = el("table", "data-table weird-breakdown");
     var head = el("thead");
     var hr = el("tr");
-    ["Slot", "Player", "Base", "Rule", "How"].forEach(function (h, i) {
+    ["Slot", "Player", "Rule", "Base", "How"].forEach(function (h, i) {
       hr.appendChild(el("th", i === 2 || i === 3 ? "num" : "", h));
     });
     head.appendChild(hr);
@@ -48,12 +49,12 @@
     var body = el("tbody");
     team.lines.forEach(function (l) {
       var tr = el("tr", l.counts ? "" : "weird-dropped");
-      tr.appendChild(el("td", "", l.slot));
+      tr.appendChild(el("td", "", SHORT[l.slot] || l.slot));
       var who = el("td", "", l.name + " ");
       if (l.nfl_team) who.appendChild(el("span", "note-inline", l.position + " " + l.nfl_team));
       tr.appendChild(who);
-      tr.appendChild(el("td", "num", fmt(l.base)));
       tr.appendChild(el("td", "num", fmt(l.points)));
+      tr.appendChild(el("td", "num", fmt(l.base)));
       tr.appendChild(el("td", "weird-how", l.note));
       body.appendChild(tr);
     });
@@ -93,7 +94,7 @@
     Object.keys(byId).sort(function (a, b) { return a - b; }).forEach(function (id) {
       var pair = byId[id];
       if (pair.length !== 2) return;
-      var m = E.scoreMatchup(data.draw, Number(id), pair[0], pair[1], ctx);
+      var m = E.scoreMatchup(data.draw, pair[0], pair[1], ctx, Number(id));
       var card = el("details", "weird-matchup-live");
       var sum = el("summary");
       [0, 1].forEach(function (i) {

@@ -139,10 +139,16 @@ impl SeasonData {
         let nfl_team = if position == "DEF" {
             Some(pid.to_string())
         } else {
-            row_team.cloned().or_else(|| raw.and_then(|p| p.team.clone()))
+            row_team
+                .cloned()
+                .or_else(|| raw.and_then(|p| p.team.clone()))
         };
         let last_name = raw.and_then(|p| p.last_name.clone()).unwrap_or_else(|| {
-            if position == "DEF" { pid.to_string() } else { String::new() }
+            if position == "DEF" {
+                pid.to_string()
+            } else {
+                String::new()
+            }
         });
         let name = raw
             .and_then(|p| p.full_name.clone())
@@ -218,8 +224,15 @@ impl SeasonData {
         let mut players = HashMap::new();
         let mut stats = HashMap::new();
         let snapshot = self.snapshots.get(&week);
-        for pid in lineups.iter().flat_map(|l| &l.slots).filter_map(|s| s.player_id.as_ref()) {
-            let row = self.gsis.get(pid).and_then(|g| self.stats.get(&(week, g.clone())));
+        for pid in lineups
+            .iter()
+            .flat_map(|l| &l.slots)
+            .filter_map(|s| s.player_id.as_ref())
+        {
+            let row = self
+                .gsis
+                .get(pid)
+                .and_then(|g| self.stats.get(&(week, g.clone())));
             if let Some((s, _)) = row {
                 stats.insert(pid.clone(), s.clone());
             }

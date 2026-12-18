@@ -34,19 +34,19 @@
 {% macro breakdown(t) -%}
 <div class="table-scroll">
 <table class="data-table weird-breakdown">
-  <thead><tr><th>Slot</th><th>Player</th><th class="num">Base</th><th class="num">Rule</th><th>How</th></tr></thead>
+  <thead><tr><th>Slot</th><th>Player</th><th class="num">Rule</th><th class="num">Base</th><th>How</th></tr></thead>
   <tbody>
   {% for l in t.lines %}
   <tr{% if not l.counts %} class="weird-dropped"{% endif %}>
-    <td>{{ l.slot }}</td>
+    <td>{{ {"SUPER_FLEX": "SF", "REC_FLEX": "W/T", "WRRB_FLEX": "W/R"}.get(l.slot, l.slot) }}</td>
     <td>{{ l.name }}{% if l.nfl_team %} <span class="note-inline">{{ l.position }} {{ l.nfl_team }}</span>{% endif %}</td>
+    <td class="num"><strong>{% if l.counts %}{{ l.points | fmt2 }}{% else %}<s>{{ l.points | fmt2 }}</s>{% endif %}</strong></td>
     <td class="num">{{ l.base | fmt2 }}</td>
-    <td class="num">{% if l.counts %}{{ l.points | fmt2 }}{% else %}<s>{{ l.points | fmt2 }}</s>{% endif %}</td>
     <td class="weird-how">{{ l.note }}</td>
   </tr>
   {% endfor %}
   </tbody>
-  <tfoot><tr><td colspan="3">{{ t.summary or "Total" }}</td><td class="num"><strong>{{ t.score | fmt2 }}</strong></td><td class="note-inline">normal {{ t.normal | fmt2 }}</td></tr></tfoot>
+  <tfoot><tr><td colspan="2">{{ t.summary or "Total" }}</td><td class="num"><strong>{{ t.score | fmt2 }}</strong></td><td class="num">{{ t.normal | fmt2 }}</td><td></td></tr></tfoot>
 </table>
 </div>
 {%- endmacro %}

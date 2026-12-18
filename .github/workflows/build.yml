@@ -10,12 +10,21 @@ on:
     # a rebuild is idempotent, so the duplicate is a cheap no-op.
     - cron: "41 11 * * 2"
     - cron: "41 15 * * 2"
+    # Weird Rules: the draw and lock happen at 12:00 PM ET on Tuesdays, which
+    # is 16:00 UTC in daylight time and 17:00 UTC in standard time. Both runs
+    # happen every week; `ffpr weird tick` checks the Eastern time itself and
+    # does nothing early, so whichever run is past noon does the work and the
+    # other is a no-op.
+    - cron: "41 16 * * 2"
+    - cron: "41 17 * * 2"
   workflow_dispatch: {}
   push:
     branches: [main]
 
 permissions:
-  contents: read
+  # write: the Weird Rules job commits its locked results to the weird-data
+  # branch (never to main).
+  contents: write
   pages: write
   id-token: write
 
@@ -44,6 +53,33 @@ jobs:
       # tests only read committed fixtures (no network, no secrets).
       - run: cargo test
       - run: cargo build --release
+      # Weird Rules: check out the locked state (branch weird-data, created on
+      # first use), lock finished weeks and draw due ones, and commit any
+      # change back. Locked weeks are never recomputed. The draw seed is the
+      # WEIRD_SEED secret; without it the [weird] seed in config.toml is used.
+      - name: Weird Rules tick
+        # A failed tick (Sleeper or nflverse down) mustn't stop the deploy:
+        # the site builds from the last saved state and the next run retries.
+        continue-on-error: true
+        env:
+          SLEEPER_LEAGUE_ID: ${{ secrets.SLEEPER_LEAGUE_ID }}
+          WEIRD_SEED: ${{ secrets.WEIRD_SEED }}
+        run: |
+          if git ls-remote --exit-code --heads origin weird-data >/dev/null; then
+            git fetch --depth=1 origin weird-data
+            git worktree add weird-state FETCH_HEAD
+            git -C weird-state switch -c weird-data
+          else
+            git worktree add --orphan -b weird-data weird-state
+          fi
+          ./target/release/ffpr weird tick --state-dir weird-state
+          cd weird-state
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Weird Rules: $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push origin HEAD:weird-data
+          fi
       - run: ./target/release/ffpr build --provisional
         env:
           SLEEPER_LEAGUE_ID: ${{ secrets.SLEEPER_LEAGUE_ID }}

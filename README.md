@@ -199,32 +199,74 @@ rankings (if there was a season before them), but never a provisional week,
 playoff odds or a trade calculator -- those only make sense for the current,
 in-progress season.
 
-## Weird Rules (work in progress)
+## Weird Rules
 
-A second scoreboard for a league where each week a drawn rule replaces normal
-scoring (`src/weird/`). So far:
+A second scoreboard, on its own tab ("Weird Rules" in the nav), for a league
+where each week a drawn rule replaces normal scoring. The rest of the site is
+unchanged. The code is in `src/weird/`:
 
-- `rules.rs` -- the 25 rules as data (description, strategy hint,
-  playoff-safe, needs raw stats, needs an opponent).
-- `engine.rs` -- pure scoring: lineups (Sleeper's ordered starters and their
-  points), nflverse raw stats, the NFL schedule and player metadata in;
-  rule scores, a per-player breakdown, winners (ties go to normal scoring)
-  and commissioner-editor values that give Sleeper the same winners out.
-- `draw.rs` -- the seeded, logged weekly draw without replacement (playoff
-  weeks exclude the rules that aren't playoff-safe; Jersey Roulette is
-  redrawn on weeks with 6+ NFL teams on bye; week 18 is a free-for-all
-  Chaos Bowl under a rule nobody has played yet that works without an
-  opponent).
-- `data.rs` -- Sleeper + nflverse (`stats_player_week_<season>.csv`,
-  `games.csv`) + DynastyProcess's Sleeper-to-NFL id map, cached under
+- `rules.rs`: the 25 rules as data (description, strategy hint, playoff-safe,
+  needs raw stats, needs an opponent).
+- `engine.rs`: pure scoring. Lineups (Sleeper's ordered starters and their
+  points), nflverse raw stats, the NFL schedule and player details go in.
+  Rule scores, a per-player breakdown, winners (a tie goes to whoever would
+  have won under normal scoring) and commissioner-editor values come out.
+  `static/weird.js` is the browser copy of the live rules for the live
+  scoreboard. `tests/fixtures/weird_vectors.json` holds the shared test
+  cases that `cargo test` and `node --test tests/js/` both check.
+- `draw.rs`: the seeded, logged weekly draw without replacement.
+  - Playoff weeks skip the rules that aren't playoff-safe.
+  - Jersey Roulette is redrawn on weeks with 6+ NFL teams on bye.
+  - Week 18 is a free-for-all Chaos Bowl under a rule nobody has played yet
+    that works without an opponent.
+- `tick.rs`, `state.rs`: the Tuesday job.
+  - At 12:00 PM ET it locks the week that just finished (once every game is
+    final and, for raw-stat rules, nflverse has the stats).
+  - Then it draws the next week's rule and fixes every rostered player's
+    details (jersey number, rookie status, draft round) as of the draw.
+  - Locked results are never recomputed.
+- `data.rs`: inputs from Sleeper, nflverse (`stats_player_week_<season>.csv`,
+  `games.csv`) and DynastyProcess's Sleeper-to-NFL player id map, cached under
   `data/nflverse/`.
 
 ```bash
-ffpr weird backtest --include-previous   # every rule on every finished week, as Markdown
+ffpr weird tick                       # lock and draw whatever is due, save weird-state/
+ffpr weird tick --now 2026-09-08T17:00:00Z   # as if it were then
+ffpr weird backtest --include-previous       # every rule on every finished week, as Markdown
 ```
 
-The latest report is in `docs/weird-rules-backtest.md`. Pages, the weekly
-draw-and-lock job and the live scoreboard come next.
+Configuration is `[weird]` in `config.toml`:
+- `enabled`;
+- `league_id` (defaults to the site's league);
+- `state_dir`;
+- `price_target`;
+- `seed` (testing only).
+
+**The real league's seed must be secret:** set it as the `WEIRD_SEED`
+repository secret. The state publishes only its SHA-256, so the draws can be
+checked once the seed is revealed after the season. A state file refuses a
+different seed from the one it started with.
+
+**In CI**, `build.yml` checks out the `weird-data` branch (it's created on
+first use) into `weird-state/`, runs the tick, commits any change back to
+`weird-data`, then builds the site from it.
+- The workflow therefore needs `contents: write`.
+- Tuesday runs at 16:41 and 17:41 UTC cover noon ET in both daylight and
+  standard time.
+- If the tick fails, the deploy still goes ahead from the last saved state.
+
+The tab's pages:
+- `weird/index.html`: this week's rule, the live scoreboard (polls Sleeper
+  every 90 seconds during the week's games) and the rule preview;
+- `standings.html`: rule-week W/L, normal-scoring points for and against,
+  and the playoff picture;
+- `history.html`: each week's rule, results and draw log, and every rule's
+  status;
+- `week-N.html`: locked breakdowns;
+- `commish.html`: the numbers to enter in Sleeper's commissioner score
+  editor.
+
+The latest backtest report is `docs/weird-rules-backtest.md`.
 
 ## Weekly flow
 

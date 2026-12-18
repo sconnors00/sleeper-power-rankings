@@ -159,13 +159,15 @@ fn run(cli: Cli) -> Result<()> {
         }) => {
             let config = Config::load(Path::new(CONFIG_PATH))?;
             let wcfg = &config.weird;
-            let league_id = match league.or_else(|| wcfg.league_id.clone().filter(|s| !s.is_empty())) {
-                Some(id) => id,
-                None => resolve_league_id(None, &config)?,
-            };
+            let league_id =
+                match league.or_else(|| wcfg.league_id.clone().filter(|s| !s.is_empty())) {
+                    Some(id) => id,
+                    None => resolve_league_id(None, &config)?,
+                };
             let now = match now {
-                Some(text) => ffpr::weird::clock::parse_utc(&text)
-                    .ok_or_else(|| UsageError(format!("--now {text}: expected 2026-09-08T17:00:00Z")))?,
+                Some(text) => ffpr::weird::clock::parse_utc(&text).ok_or_else(|| {
+                    UsageError(format!("--now {text}: expected 2026-09-08T17:00:00Z"))
+                })?,
                 None => ffpr::weird::clock::now(),
             };
             let dir = state_dir.unwrap_or_else(|| wcfg.state_dir());

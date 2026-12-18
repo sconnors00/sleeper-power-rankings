@@ -94,11 +94,16 @@ pub fn load(path: &Path) -> Result<Option<SeasonState>> {
     if !path.exists() {
         return Ok(None);
     }
-    let text = fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+    let text =
+        fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
     let state: SeasonState =
         serde_json::from_str(&text).with_context(|| format!("invalid {}", path.display()))?;
     if state.version != STATE_VERSION {
-        bail!("{} is version {}, expected {STATE_VERSION}", path.display(), state.version);
+        bail!(
+            "{} is version {}, expected {STATE_VERSION}",
+            path.display(),
+            state.version
+        );
     }
     Ok(Some(state))
 }

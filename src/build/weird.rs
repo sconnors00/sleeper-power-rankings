@@ -13,7 +13,9 @@ use crate::models::Team;
 use crate::raw::RawRoster;
 use crate::weird::data::Kickoff;
 use crate::weird::draw::Format;
-use crate::weird::engine::{preview, round2, DecidedBy, PlayerInfo, Scoring, TeamGame, NON_STARTER_SLOTS};
+use crate::weird::engine::{
+    preview, round2, DecidedBy, PlayerInfo, Scoring, TeamGame, NON_STARTER_SLOTS,
+};
 use crate::weird::rules::{info, RuleId, RuleInfo, RULES};
 use crate::weird::state::{LockedWeek, SeasonState};
 
@@ -44,13 +46,33 @@ pub fn week_path(week: i64) -> String {
 /// Every page of the tab: (path, template, context).
 pub fn pages(site: &WeirdSite) -> Vec<(String, &'static str, Ctx)> {
     let mut out = vec![
-        ("weird/index.html".to_string(), "weird_index.html", this_week(site)),
-        ("weird/standings.html".to_string(), "weird_standings.html", standings(site)),
-        ("weird/history.html".to_string(), "weird_history.html", history(site)),
-        ("weird/commish.html".to_string(), "weird_commish.html", commish(site)),
+        (
+            "weird/index.html".to_string(),
+            "weird_index.html",
+            this_week(site),
+        ),
+        (
+            "weird/standings.html".to_string(),
+            "weird_standings.html",
+            standings(site),
+        ),
+        (
+            "weird/history.html".to_string(),
+            "weird_history.html",
+            history(site),
+        ),
+        (
+            "weird/commish.html".to_string(),
+            "weird_commish.html",
+            commish(site),
+        ),
     ];
     for locked in &site.state.locked {
-        out.push((week_path(locked.week), "weird_week.html", week_page(site, locked)));
+        out.push((
+            week_path(locked.week),
+            "weird_week.html",
+            week_page(site, locked),
+        ));
     }
     out
 }
@@ -82,7 +104,10 @@ struct PreviewTeam {
 }
 
 fn position_order(pos: &str) -> usize {
-    ["QB", "RB", "WR", "TE", "K", "DEF"].iter().position(|p| *p == pos).unwrap_or(6)
+    ["QB", "RB", "WR", "TE", "K", "DEF"]
+        .iter()
+        .position(|p| *p == pos)
+        .unwrap_or(6)
 }
 
 #[derive(Serialize)]
@@ -143,7 +168,10 @@ fn this_week(site: &WeirdSite) -> Ctx {
                 .then(b.mult.unwrap_or(1.0).total_cmp(&a.mult.unwrap_or(1.0)))
                 .then(a.name.cmp(&b.name))
         });
-        preview_teams.push(PreviewTeam { roster_id: r.roster_id, players });
+        preview_teams.push(PreviewTeam {
+            roster_id: r.roster_id,
+            players,
+        });
     }
 
     let payload = LivePayload {
@@ -162,11 +190,21 @@ fn this_week(site: &WeirdSite) -> Ctx {
         games,
         scoring: &site.scoring,
         last_round: site.last_round,
-        kickoffs: site.kickoffs.get(&week).map(|k| k.iter().map(|k| k.utc).collect()).unwrap_or_default(),
-        teams: site.teams.iter().map(|(rid, t)| (*rid, t.name.as_str())).collect(),
+        kickoffs: site
+            .kickoffs
+            .get(&week)
+            .map(|k| k.iter().map(|k| k.utc).collect())
+            .unwrap_or_default(),
+        teams: site
+            .teams
+            .iter()
+            .map(|(rid, t)| (*rid, t.name.as_str()))
+            .collect(),
     };
     // Inside a <script> element: "</" must not appear literally.
-    let live_json = serde_json::to_string(&payload).unwrap_or_default().replace("</", "<\\/");
+    let live_json = serde_json::to_string(&payload)
+        .unwrap_or_default()
+        .replace("</", "<\\/");
 
     ctx.insert("week", Value::from(week));
     ctx.insert("rule", ser(info(draw.rule)));
@@ -174,8 +212,11 @@ fn this_week(site: &WeirdSite) -> Ctx {
     ctx.insert("format", ser(&cur.draw.format));
     ctx.insert("drawn_at", Value::from(cur.drawn_at.as_str()));
     ctx.insert("is_playoffs", Value::from(week >= site.playoff_week_start));
-    ctx.insert("locked", Value::from(site.state.locked_week(week).is_some()));
-    ctx.insert("week_url", Value::from(week_path(week)));
+    ctx.insert(
+        "locked",
+        Value::from(site.state.locked_week(week).is_some()),
+    );
+    ctx.insert("final_url", Value::from(week_path(week)));
     ctx.insert("preview", ser(&preview_teams));
     ctx.insert("live_json", Value::from_safe_string(live_json));
     ctx
@@ -199,13 +240,24 @@ fn standing_rows(site: &WeirdSite) -> Vec<StandingRow> {
     let mut rows: BTreeMap<i64, StandingRow> = site
         .teams
         .keys()
-        .map(|rid| (*rid, StandingRow { roster_id: *rid, ..Default::default() }))
+        .map(|rid| {
+            (
+                *rid,
+                StandingRow {
+                    roster_id: *rid,
+                    ..Default::default()
+                },
+            )
+        })
         .collect();
     for wk in site.state.locked.iter().filter(|l| l.regular_season) {
         for m in &wk.matchups {
             let [a, b] = &m.teams;
             for (me, them) in [(a, b), (b, a)] {
-                let row = rows.entry(me.roster_id).or_insert_with(|| StandingRow { roster_id: me.roster_id, ..Default::default() });
+                let row = rows.entry(me.roster_id).or_insert_with(|| StandingRow {
+                    roster_id: me.roster_id,
+                    ..Default::default()
+                });
                 row.pf += me.normal;
                 row.pa += them.normal;
                 match m.winner {
@@ -224,7 +276,11 @@ fn standing_rows(site: &WeirdSite) -> Vec<StandingRow> {
     let mut out: Vec<StandingRow> = rows.into_values().collect();
     for r in &mut out {
         let games = (r.wins + r.losses + r.ties) as f64;
-        r.win_pct = if games > 0.0 { (r.wins as f64 + 0.5 * r.ties as f64) / games } else { 0.0 };
+        r.win_pct = if games > 0.0 {
+            (r.wins as f64 + 0.5 * r.ties as f64) / games
+        } else {
+            0.0
+        };
         r.pf = round2(r.pf);
         r.pa = round2(r.pa);
         r.record = if r.ties > 0 {
@@ -234,7 +290,12 @@ fn standing_rows(site: &WeirdSite) -> Vec<StandingRow> {
         };
     }
     // Rule-week record, then normal-scoring points for.
-    out.sort_by(|a, b| b.win_pct.total_cmp(&a.win_pct).then(b.pf.total_cmp(&a.pf)).then(a.roster_id.cmp(&b.roster_id)));
+    out.sort_by(|a, b| {
+        b.win_pct
+            .total_cmp(&a.win_pct)
+            .then(b.pf.total_cmp(&a.pf))
+            .then(a.roster_id.cmp(&b.roster_id))
+    });
     let byes = playoff_byes(site.playoff_teams);
     for (i, r) in out.iter_mut().enumerate() {
         let seed = i as i64 + 1;
@@ -248,7 +309,12 @@ fn standing_rows(site: &WeirdSite) -> Vec<StandingRow> {
 
 fn standings(site: &WeirdSite) -> Ctx {
     let mut ctx = base(site, "standings");
-    let weeks = site.state.locked.iter().filter(|l| l.regular_season).count();
+    let weeks = site
+        .state
+        .locked
+        .iter()
+        .filter(|l| l.regular_season)
+        .count();
     ctx.insert("rows", ser(&standing_rows(site)));
     ctx.insert("weeks_played", Value::from(weeks));
     ctx.insert("regular_weeks", Value::from(site.playoff_week_start - 1));
@@ -339,7 +405,13 @@ fn history(site: &WeirdSite) -> Ctx {
         .iter()
         .map(|r| RuleStatus {
             rule: r,
-            weeks: site.state.draws.iter().filter(|d| d.draw.draw.rule == r.id).map(|d| d.draw.week).collect(),
+            weeks: site
+                .state
+                .draws
+                .iter()
+                .filter(|d| d.draw.draw.rule == r.id)
+                .map(|d| d.draw.week)
+                .collect(),
         })
         .collect();
     ctx.insert("weeks", ser(&weeks));
@@ -388,7 +460,10 @@ fn week_page(site: &WeirdSite, locked: &LockedWeek) -> Ctx {
     ctx.insert("draw", ser(&locked.rule));
     ctx.insert("format", ser(&locked.format));
     ctx.insert("locked_at", Value::from(locked.locked_at.as_str()));
-    ctx.insert("drawn_at", Value::from(drawn.map_or("", |d| d.drawn_at.as_str())));
+    ctx.insert(
+        "drawn_at",
+        Value::from(drawn.map_or("", |d| d.drawn_at.as_str())),
+    );
     ctx.insert("matchups", ser(&locked.matchups));
     ctx.insert("unpaired", ser(&locked.unpaired));
     ctx.insert("ffa", ser(&locked.ffa));

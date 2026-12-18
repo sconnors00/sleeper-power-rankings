@@ -52,27 +52,42 @@ pub fn tick(state: &mut SeasonState, input: TickInput, now: i64) -> Result<TickR
             .filter(|w| state.locked_week(*w).is_none())
             .collect();
         for week in due {
-            let Some((_, last)) = input.data.game_days(week) else { continue };
+            let Some((_, last)) = input.data.game_days(week) else {
+                continue;
+            };
             if now < lock_time(last) {
                 continue;
             }
-            let drawn = state.draw_for(week).expect("due weeks are drawn").draw.clone();
+            let drawn = state
+                .draw_for(week)
+                .expect("due weeks are drawn")
+                .draw
+                .clone();
             if !input.data.week_final(week) {
-                report.waiting.push(format!("week {week}: waiting for every NFL game to be final"));
+                report.waiting.push(format!(
+                    "week {week}: waiting for every NFL game to be final"
+                ));
                 continue;
             }
             if info(drawn.draw.rule).needs_raw_stats && !input.data.has_stats(week) {
-                report.waiting.push(format!("week {week}: waiting for nflverse stats"));
+                report
+                    .waiting
+                    .push(format!("week {week}: waiting for nflverse stats"));
                 continue;
             }
             let Some(raw) = (input.matchups)(week)? else {
-                report.waiting.push(format!("week {week}: Sleeper has no scores yet"));
+                report
+                    .waiting
+                    .push(format!("week {week}: Sleeper has no scores yet"));
                 continue;
             };
             let lineups = input.data.lineups(&raw);
             let ctx = input.data.context(week, &lineups);
             let (matchups, unpaired, ffa) = if drawn.format == Format::FreeForAll {
-                let teams: Vec<_> = lineups.iter().map(|l| score_team(&drawn.draw, l, None, &ctx)).collect();
+                let teams: Vec<_> = lineups
+                    .iter()
+                    .map(|l| score_team(&drawn.draw, l, None, &ctx))
+                    .collect();
                 let ffa = rank_free_for_all(&drawn.draw, &teams);
                 (Vec::new(), teams, ffa)
             } else {
@@ -91,7 +106,10 @@ pub fn tick(state: &mut SeasonState, input: TickInput, now: i64) -> Result<TickR
             });
             state.locked.sort_by_key(|l| l.week);
             let msg = format!("locked week {week} ({})", info(drawn.draw.rule).name);
-            state.events.push(Event { at: stamp.clone(), message: msg.clone() });
+            state.events.push(Event {
+                at: stamp.clone(),
+                message: msg.clone(),
+            });
             report.changed.push(msg);
             progressed = true;
         }
@@ -109,10 +127,24 @@ pub fn tick(state: &mut SeasonState, input: TickInput, now: i64) -> Result<TickR
                         msg.push_str(&format!(" ({p})"));
                     }
                     if let Some(p) = d.draw.parity {
-                        msg.push_str(&format!(" ({})", if p == super::engine::Parity::Odd { "odd" } else { "even" }));
+                        msg.push_str(&format!(
+                            " ({})",
+                            if p == super::engine::Parity::Odd {
+                                "odd"
+                            } else {
+                                "even"
+                            }
+                        ));
                     }
-                    state.draws.push(DrawnWeek { draw: d, drawn_at: stamp.clone(), players });
-                    state.events.push(Event { at: stamp.clone(), message: msg.clone() });
+                    state.draws.push(DrawnWeek {
+                        draw: d,
+                        drawn_at: stamp.clone(),
+                        players,
+                    });
+                    state.events.push(Event {
+                        at: stamp.clone(),
+                        message: msg.clone(),
+                    });
                     report.changed.push(msg);
                     progressed = true;
                 }

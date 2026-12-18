@@ -32,17 +32,36 @@ const TEMPLATES: [(&str, &str); 19] = [
         include_str!("../../templates/how_it_works.html"),
     ),
     ("_weird.html", include_str!("../../templates/_weird.html")),
-    ("weird_index.html", include_str!("../../templates/weird_index.html")),
-    ("weird_standings.html", include_str!("../../templates/weird_standings.html")),
-    ("weird_history.html", include_str!("../../templates/weird_history.html")),
-    ("weird_commish.html", include_str!("../../templates/weird_commish.html")),
-    ("weird_week.html", include_str!("../../templates/weird_week.html")),
+    (
+        "weird_index.html",
+        include_str!("../../templates/weird_index.html"),
+    ),
+    (
+        "weird_standings.html",
+        include_str!("../../templates/weird_standings.html"),
+    ),
+    (
+        "weird_history.html",
+        include_str!("../../templates/weird_history.html"),
+    ),
+    (
+        "weird_commish.html",
+        include_str!("../../templates/weird_commish.html"),
+    ),
+    (
+        "weird_week.html",
+        include_str!("../../templates/weird_week.html"),
+    ),
 ];
 
-pub const STATIC_FILES: [(&str, &[u8]); 3] = [
+pub const STATIC_FILES: [(&str, &[u8]); 4] = [
     ("app.js", include_bytes!("../../static/app.js")),
     ("style.css", include_bytes!("../../static/style.css")),
-    ("weird-live.js", include_bytes!("../../static/weird-live.js")),
+    ("weird.js", include_bytes!("../../static/weird.js")),
+    (
+        "weird-live.js",
+        include_bytes!("../../static/weird-live.js"),
+    ),
 ];
 
 pub fn environment() -> Environment<'static> {

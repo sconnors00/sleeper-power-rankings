@@ -20,7 +20,7 @@
   <p class="weird-strategy"><strong>Strategy:</strong> {{ rule.strategy }}</p>
   <p>{{ wr.rule_badges(rule) }}</p>
   {% if format == "free_for_all" %}<p class="note">Free-for-all: every team is ranked against every other; the top score wins the Chaos Bowl.</p>{% endif %}
-  <p class="note">Drawn {{ drawn_at }}. {% if locked %}Final results are <a href="{{ asset_prefix }}{{ week_url }}">locked</a>.{% endif %}</p>
+  <p class="note">Drawn {{ drawn_at }}. {% if locked %}Final results are <a href="{{ asset_prefix }}{{ final_url }}">locked</a>.{% endif %}</p>
 </section>
 
 <section id="live">
