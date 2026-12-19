@@ -107,6 +107,8 @@ pub struct LeagueSettings {
     #[serde(deserialize_with = "nullable")]
     pub playoff_teams: i64,
     pub playoff_round_type: Option<i64>,
+    /// 1: re-seed each playoff round.
+    pub playoff_seed_type: Option<i64>,
     #[serde(deserialize_with = "nullable")]
     pub divisions: i64,
     pub trade_deadline: Option<i64>,

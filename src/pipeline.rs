@@ -15,7 +15,7 @@ use crate::compute::matchups::{
     apply_official_records, build_provisional_week_summary, build_week_summaries, RosterMap,
 };
 use crate::compute::playoffs::{
-    playoff_byes, playoff_weeks, schedule_pairs, simulate_playoff_odds,
+    playoff_byes, playoff_weeks, schedule_pairs, simulate_playoff_odds, Bracket,
 };
 use crate::compute::preseason::build_preseason_rankings;
 use crate::compute::season::build_season_board;
@@ -144,6 +144,20 @@ pub fn blurb(
             bench.join(", "),
             awards.best_bench_points
         ));
+    }
+    let mut title: Vec<_> = summary
+        .playoff_odds
+        .iter()
+        .filter(|r| r.title_pct > 0.0)
+        .collect();
+    title.sort_by(|a, b| b.title_pct.total_cmp(&a.title_pct));
+    if !title.is_empty() {
+        let odds: Vec<String> = title
+            .iter()
+            .take(3)
+            .map(|r| format!("{} {:.0}%", teams[&r.roster_id].name, r.title_pct * 100.0))
+            .collect();
+        lines.push(format!("Title odds: {}", odds.join(", ")));
     }
     lines.push("Power rankings top 3:".to_string());
     for row in wk.power_rankings.iter().take(3) {
@@ -295,7 +309,7 @@ pub fn build_season(
         }
     }
 
-    let (playoff_odds, remaining) = if is_current {
+    let (playoff_odds, remaining, playoff_weeks_played) = if is_current {
         playoff_odds_for(
             client,
             &league,
@@ -304,9 +318,10 @@ pub fn build_season(
             &rosters,
             &week_summaries,
             through_week,
+            state.week,
         )
     } else {
-        (Vec::new(), Remaining::new())
+        (Vec::new(), Remaining::new(), 0)
     };
 
     let draft = fetch_draft(client, &league)
@@ -369,7 +384,9 @@ pub fn build_season(
         playoff_odds,
         playoff_teams,
         playoff_byes: playoff_byes(playoff_teams),
+        playoff_reseed: league.settings.playoff_seed_type == Some(1),
         remaining_weeks: remaining.len() as i64,
+        playoff_weeks_played,
         acquisitions: Some(acquisitions),
         trade_values,
         roster_report: Some(roster_report),
@@ -564,7 +581,9 @@ fn schedule_byes(client: &SleeperClient, season: &str) -> BTreeMap<String, WeekS
         .unwrap_or_default()
 }
 
-/// Odds, and the remaining schedule they simulate. Best-effort.
+/// Playoff and championship odds, the remaining regular-season schedule they
+/// simulate, and how many playoff weeks are already played. Best-effort.
+#[allow(clippy::too_many_arguments)]
 fn playoff_odds_for(
     client: &SleeperClient,
     league: &League,
@@ -573,10 +592,11 @@ fn playoff_odds_for(
     rosters: &[RawRoster],
     week_summaries: &[WeekSummary],
     through_week: i64,
-) -> (Vec<PlayoffOddsRow>, Remaining) {
+    nfl_week: i64,
+) -> (Vec<PlayoffOddsRow>, Remaining, i64) {
     let settings = &league.settings;
     if week_summaries.is_empty() || settings.playoff_teams == 0 {
-        return (Vec::new(), Remaining::new());
+        return (Vec::new(), Remaining::new(), 0);
     }
     let schedule_id = league.league_id.as_deref().unwrap_or(league_id);
     let mut remaining = Remaining::new();
@@ -584,11 +604,34 @@ fn playoff_odds_for(
         let raw: Vec<RawMatchup> =
             match try_parse(client.get_matchups(schedule_id, season, week, false)) {
                 Some(raw) => raw,
-                None => return (Vec::new(), Remaining::new()),
+                None => return (Vec::new(), Remaining::new(), 0),
             };
         let pairs = schedule_pairs(&raw);
         if !pairs.is_empty() {
             remaining.insert(week, pairs);
+        }
+    }
+    let bracket = Bracket::new(
+        settings.playoff_teams,
+        settings.playoff_week_start,
+        settings.playoff_round_type,
+        settings.playoff_seed_type,
+    );
+    // Playoff weeks the NFL has moved past are final: their scores count as
+    // played. The week in progress is still simulated.
+    let mut results: BTreeMap<i64, BTreeMap<i64, f64>> = BTreeMap::new();
+    if remaining.is_empty() {
+        for week in bracket.rounds.iter().flatten().filter(|w| **w < nfl_week) {
+            let raw: Vec<RawMatchup> =
+                match try_parse(client.get_matchups(schedule_id, season, *week, false)) {
+                    Some(raw) => raw,
+                    None => return (Vec::new(), Remaining::new(), 0),
+                };
+            let points = raw
+                .iter()
+                .map(|m| (m.roster_id, m.points.unwrap_or(0.0)))
+                .collect();
+            results.insert(*week, points);
         }
     }
     let divisions = (settings.divisions != 0).then(|| {
@@ -606,12 +649,14 @@ fn playoff_odds_for(
         week_summaries,
         &remaining,
         settings.league_average_match != 0,
-        settings.playoff_teams,
+        &bracket,
+        &results,
         divisions.as_ref(),
         PLAYOFF_SIMS as usize,
         seed,
     );
-    (odds, remaining)
+    let played = results.len() as i64;
+    (odds, remaining, played)
 }
 
 /// Every earlier league id in the renewal chain, most recent first. Stops at

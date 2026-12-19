@@ -97,21 +97,148 @@ fn odds_record(wins: f64, losses: f64) -> String {
     format_record(wins, losses)
 }
 
-/// Monte Carlo the rest of the regular season from each team's scoring.
+/// How the league's playoff bracket is played, from Sleeper's settings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bracket {
+    pub teams: i64,
+    /// `playoff_seed_type` 1: each round the best seed left plays the worst.
+    /// Otherwise the bracket is fixed (1 meets the winner of 4 v 5, and so on).
+    pub reseed: bool,
+    /// The weeks each round is played over, first round first. A two-week
+    /// round is decided by the two weeks' total.
+    pub rounds: Vec<Vec<i64>>,
+}
+
+impl Bracket {
+    pub fn new(teams: i64, start: i64, round_type: Option<i64>, seed_type: Option<i64>) -> Self {
+        let mut rounds = Vec::new();
+        if teams >= 2 && start > 0 {
+            let count = (teams + playoff_byes(teams)).ilog2() as i64;
+            let mut week = start;
+            for round in 0..count {
+                let two_weeks = match round_type {
+                    Some(1) => round == count - 1,
+                    Some(2) => true,
+                    _ => false,
+                };
+                let len = if two_weeks { 2 } else { 1 };
+                rounds.push((week..week + len).collect());
+                week += len;
+            }
+        }
+        Bracket {
+            teams,
+            reseed: seed_type == Some(1),
+            rounds,
+        }
+    }
+}
+
+/// Seed numbers in standard bracket order (1, 8, 4, 5, 2, 7, 3, 6 for eight),
+/// so neighbours meet in the first round and the top two can only meet in
+/// the final. Seeds past the field are byes.
+fn bracket_order(size: usize) -> Vec<usize> {
+    let mut order = vec![1];
+    while order.len() < size {
+        let n = order.len() * 2 + 1;
+        order = order.iter().flat_map(|s| [*s, n - s]).collect();
+    }
+    order
+}
+
+/// How one playoff run turned out.
+pub struct BracketRun {
+    pub finalists: Vec<i64>,
+    pub champion: Option<i64>,
+    /// Teams knocked out by a game already played.
+    pub knocked_out: Vec<i64>,
+}
+
+/// Plays the bracket from `seeds` (roster ids, best first). `score` gives a
+/// team's points in a week and whether that's a real, finished result. A
+/// tied game goes to the better seed.
+pub fn play_bracket(
+    bracket: &Bracket,
+    seeds: &[i64],
+    mut score: impl FnMut(i64, i64) -> (f64, bool),
+) -> BracketRun {
+    let mut run = BracketRun {
+        finalists: Vec::new(),
+        champion: None,
+        knocked_out: Vec::new(),
+    };
+    if bracket.rounds.is_empty() || seeds.len() < 2 {
+        return run;
+    }
+    let size = 1usize << bracket.rounds.len();
+    // Seed index (0 = top seed) per slot, None for a bye.
+    let mut slots: Vec<Option<usize>> = bracket_order(size)
+        .into_iter()
+        .map(|s| (s <= seeds.len()).then_some(s - 1))
+        .collect();
+    for (round, weeks) in bracket.rounds.iter().enumerate() {
+        if bracket.reseed && round > 0 {
+            let mut alive: Vec<usize> = slots.iter().flatten().copied().collect();
+            alive.sort_unstable();
+            let n = alive.len();
+            slots = (0..n / 2)
+                .flat_map(|i| [Some(alive[i]), Some(alive[n - 1 - i])])
+                .collect();
+        }
+        if round == bracket.rounds.len() - 1 {
+            run.finalists = slots.iter().flatten().map(|i| seeds[*i]).collect();
+        }
+        slots = slots
+            .chunks(2)
+            .map(|pair| match pair {
+                [Some(a), Some(b)] => {
+                    let (mut sa, mut sb, mut known) = (0.0, 0.0, true);
+                    for week in weeks {
+                        let (pa, ka) = score(seeds[*a], *week);
+                        let (pb, kb) = score(seeds[*b], *week);
+                        sa += pa;
+                        sb += pb;
+                        known &= ka && kb;
+                    }
+                    let (win, lose) = if sa > sb || (sa == sb && a < b) {
+                        (*a, *b)
+                    } else {
+                        (*b, *a)
+                    };
+                    if known {
+                        run.knocked_out.push(seeds[lose]);
+                    }
+                    Some(win)
+                }
+                [one, None] | [None, one] => *one,
+                _ => None,
+            })
+            .collect();
+    }
+    run.champion = slots.first().copied().flatten().map(|i| seeds[i]);
+    run
+}
+
+/// Monte Carlo the rest of the season, playoffs included, from each team's
+/// regular-season scoring.
 ///
 /// A team's scores are its true strength plus weekly noise. The noise is
 /// measured from how much teams' own scores swing week to week; whatever
-/// spread between team averages is left over is real strength.
+/// spread between team averages is left over is real strength. `results`
+/// holds finished playoff weeks (week -> roster -> points), which count as
+/// played instead of being simulated.
 #[allow(clippy::too_many_arguments)]
 pub fn simulate_playoff_odds(
     weeks: &[WeekSummary],
     remaining: &BTreeMap<i64, Vec<(i64, i64)>>,
     league_average_match: bool,
-    playoff_teams: i64,
+    bracket: &Bracket,
+    results: &BTreeMap<i64, BTreeMap<i64, f64>>,
     divisions: Option<&BTreeMap<i64, Option<i64>>>,
     sims: usize,
     seed: u64,
 ) -> Vec<PlayoffOddsRow> {
+    let playoff_teams = bracket.teams;
     let mut history: IndexMap<i64, Vec<f64>> = IndexMap::new();
     let mut wins: BTreeMap<i64, f64> = BTreeMap::new();
     let mut games: BTreeMap<i64, i64> = BTreeMap::new();
@@ -126,7 +253,7 @@ pub fn simulate_playoff_odds(
             *points_for.entry(m.roster_id).or_insert(0.0) += m.team_points;
         }
     }
-    if history.is_empty() || remaining.is_empty() {
+    if history.is_empty() || (remaining.is_empty() && bracket.rounds.is_empty()) {
         return Vec::new();
     }
 
@@ -182,6 +309,13 @@ pub fn simulate_playoff_odds(
     let mut bye: BTreeMap<i64, usize> = rosters.iter().map(|r| (*r, 0)).collect();
     let mut top: BTreeMap<i64, usize> = rosters.iter().map(|r| (*r, 0)).collect();
     let mut total_wins: BTreeMap<i64, f64> = rosters.iter().map(|r| (*r, 0.0)).collect();
+    let mut finals: BTreeMap<i64, usize> = rosters.iter().map(|r| (*r, 0)).collect();
+    let mut titles: BTreeMap<i64, usize> = rosters.iter().map(|r| (*r, 0)).collect();
+    let mut knocked_out: Vec<i64> = Vec::new();
+    // With the regular season over, the seeds are settled.
+    let fixed_seeds = remaining
+        .is_empty()
+        .then(|| seed_playoffs(&wins, &points_for, playoff_teams, divisions));
     let mut rng = PyRandom::new(seed);
 
     for _ in 0..sims {
@@ -245,6 +379,24 @@ pub fn simulate_playoff_odds(
         for rid in &rosters {
             *total_wins.entry(*rid).or_insert(0.0) += w.get(rid).copied().unwrap_or(0.0);
         }
+
+        let run = play_bracket(bracket, &seeds, |rid, week| {
+            match results.get(&week).and_then(|r| r.get(&rid)) {
+                Some(points) => (*points, true),
+                None => (rng.gauss(true_strength[&rid], noise_sd), false),
+            }
+        });
+        for rid in &run.finalists {
+            *finals.entry(*rid).or_insert(0) += 1;
+        }
+        if let Some(rid) = run.champion {
+            *titles.entry(rid).or_insert(0) += 1;
+        }
+        for rid in run.knocked_out {
+            if !knocked_out.contains(&rid) {
+                knocked_out.push(rid);
+            }
+        }
     }
 
     let sims_f = sims as f64;
@@ -260,6 +412,14 @@ pub fn simulate_playoff_odds(
                 playoff_pct: made[rid] as f64 / sims_f,
                 bye_pct: bye[rid] as f64 / sims_f,
                 top_seed_pct: top[rid] as f64 / sims_f,
+                final_pct: finals[rid] as f64 / sims_f,
+                title_pct: titles[rid] as f64 / sims_f,
+                seed: fixed_seeds
+                    .as_ref()
+                    .and_then(|s| s.iter().position(|r| r == rid))
+                    .map(|i| i as i64 + 1),
+                eliminated: knocked_out.contains(rid)
+                    || fixed_seeds.as_ref().is_some_and(|s| !s.contains(rid)),
             }
         })
         .collect();

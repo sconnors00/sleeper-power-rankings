@@ -13,7 +13,7 @@
 </div>
 
 {{ ui.toc([
-  ("playoff-odds", "Playoff odds") if season.playoff_odds else none,
+  ("playoff-odds", "Playoff odds") if season.playoff_odds and season.remaining_weeks else none,
   ("leaders", "Leaders"),
   ("records", "Records"),
   ("charts", "Charts", "chart-only"),
@@ -21,13 +21,13 @@
   ("pickups", "Pickups") if has_pickups else none,
 ] | select | list) }}
 
-{% if season.playoff_odds %}
+{% if season.playoff_odds and season.remaining_weeks %}
 <section id="playoff-odds">
   {{ ui.section_head("Playoff odds", how="playoff-odds") }}
   <p class="note">From {{ season.playoff_odds_sims | thousands }} simulations of the remaining {{ season.remaining_weeks }} regular-season week{{ "s" if season.remaining_weeks != 1 }}. The top {{ season.playoff_teams }} make the playoffs{% if season.playoff_byes %} and the top {{ season.playoff_byes }} get first-round byes{% endif %}. Dashed lines mark the {% if season.playoff_byes %}bye and {% endif %}playoff cut.</p>
   <div class="table-scroll">
   <table class="data-table sortable">
-    <thead><tr><th>Team</th><th>Playoffs</th>{% if season.playoff_byes %}<th class="num">Bye</th>{% endif %}<th class="num">#1 seed</th><th class="num">Record</th><th class="num">Proj. wins</th></tr></thead>
+    <thead><tr><th>Team</th><th>Playoffs</th>{% if season.playoff_byes %}<th class="num">Bye</th>{% endif %}<th class="num">#1 seed</th><th class="num">Title</th><th class="num">Record</th><th class="num">Proj. wins</th></tr></thead>
     <tbody>
       {% for r in season.playoff_odds %}
       <tr data-roster="{{ r.roster_id }}"{% if loop.index == season.playoff_teams %} class="cut-line"{% elif season.playoff_byes and loop.index == season.playoff_byes %} class="bye-line"{% endif %}>
@@ -35,6 +35,7 @@
         <td data-sort="{{ r.playoff_pct }}"><strong>{{ ui.meter(r.playoff_pct, r.playoff_pct | pct) }}</strong></td>
         {% if season.playoff_byes %}<td class="num" data-sort="{{ r.bye_pct }}">{{ r.bye_pct | pct }}</td>{% endif %}
         <td class="num" data-sort="{{ r.top_seed_pct }}">{{ r.top_seed_pct | pct }}</td>
+        <td class="num" data-sort="{{ r.title_pct }}">{{ r.title_pct | pct }}</td>
         <td class="num">{{ r.record }}</td>
         <td class="num">{{ "%.1f" | format(r.projected_wins) }}</td>
       </tr>

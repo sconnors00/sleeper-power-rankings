@@ -426,6 +426,13 @@ pub struct PlayoffOddsRow {
     pub playoff_pct: f64,
     pub bye_pct: f64,
     pub top_seed_pct: f64,
+    /// Reaching the championship game, and winning it.
+    pub final_pct: f64,
+    pub title_pct: f64,
+    /// Once the regular season is over: the team's playoff seed.
+    pub seed: Option<i64>,
+    /// Out of the title race: missed the playoffs or lost a playoff game.
+    pub eliminated: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -573,8 +580,12 @@ pub struct SeasonSummary {
     pub playoff_odds_sims: i64,
     pub playoff_teams: i64,
     pub playoff_byes: i64,
+    /// The league re-seeds after each playoff round.
+    pub playoff_reseed: bool,
     /// Regular-season weeks the odds simulate.
     pub remaining_weeks: i64,
+    /// Playoff weeks already played, which the odds take as given.
+    pub playoff_weeks_played: i64,
     pub acquisitions: Option<AcquisitionSummary>,
     /// Current season only.
     pub trade_values: Option<TradeValues>,

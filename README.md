@@ -64,13 +64,13 @@ refreshes at most once a day, per Sleeper's guidance.
   instead). The week picker opens on the page you're on.
 - **My team** -- pick your team from the "My team" menu at the end of the
   nav and its row is highlighted in every per-team table (rankings,
-  position ranks, lineups, roster moves, season board, playoff odds, draft,
+  position ranks, lineups, roster moves, season board, playoff and championship odds, draft,
   trades, player values, FAAB). The choice is remembered in the browser
   (`localStorage`), carries over to past seasons (roster ids are stable
   across renewals), and is the fallback team for the trade calculator and
   the season chart. Needs JS; without it the menu stays hidden.
 - **Sortable tables** -- tap a column header in the rankings, position
-  ranks, lineup, season board, playoff odds, pickups, draft, projected
+  ranks, lineup, season board, playoff and championship odds, pickups, draft, projected
   lineups, player values and FAAB tables to sort by it; tap again to
   reverse, a third time for the original order. Blank cells (a new team's
   rank change, a player with no games yet) always sort last. Without JS
@@ -196,7 +196,7 @@ at `site/` root. Every page gets a "Season" dropdown in the header
 for jumping between years. Past seasons build with their own draft grades
 (if that season had a completed auction) and their own Week 0 pre-season
 rankings (if there was a season before them), but never a provisional week,
-playoff odds or a trade calculator -- those only make sense for the current,
+playoff or championship odds or a trade calculator -- those only make sense for the current,
 in-progress season.
 
 ## Weird Rules

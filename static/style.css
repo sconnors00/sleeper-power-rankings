@@ -719,6 +719,7 @@ tbody tr:hover td.pos-worst { background: var(--bad-soft); }
 /* Playoff odds: dashed rules under the last bye seed and the last playoff seed. */
 tr.cut-line td { border-bottom: 2px dashed var(--text-muted); }
 tr.bye-line td { border-bottom: 1px dashed var(--text-muted); }
+tr.muted td { color: var(--text-muted); }
 table.is-sorted tr:is(.cut-line, .bye-line) td { border-bottom: 1px solid var(--gridline); }
 
 /* Sortable table headers (app.js): the header text becomes a button, with an

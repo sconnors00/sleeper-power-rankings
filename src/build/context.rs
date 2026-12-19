@@ -85,6 +85,39 @@ pub fn has_trades_page(season: &SeasonSummary) -> bool {
 }
 
 #[derive(Serialize)]
+struct TitleOddsRow {
+    row: crate::models::PlayoffOddsRow,
+    team: Team,
+}
+
+/// Championship odds, best first, for the latest week's page only: they're
+/// worked out as of now, not as of the week shown. Once the regular season
+/// is over, only playoff teams are listed.
+fn title_odds(season: &SeasonSummary, wk: &WeekSummary) -> Vec<TitleOddsRow> {
+    if wk.week != season.through_week {
+        return Vec::new();
+    }
+    let mut rows: Vec<TitleOddsRow> = season
+        .playoff_odds
+        .iter()
+        .filter(|r| season.remaining_weeks > 0 || r.seed.is_some())
+        .map(|r| TitleOddsRow {
+            row: r.clone(),
+            team: team_of(season, r.roster_id),
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        b.row
+            .title_pct
+            .total_cmp(&a.row.title_pct)
+            .then(b.row.final_pct.total_cmp(&a.row.final_pct))
+            .then(b.row.playoff_pct.total_cmp(&a.row.playoff_pct))
+            .then(a.row.seed.cmp(&b.row.seed))
+    });
+    rows
+}
+
+#[derive(Serialize)]
 struct RankingRow {
     row: PowerRankRow,
     team: Team,
@@ -314,6 +347,17 @@ pub fn week(season: &SeasonSummary, wk: &WeekSummary, is_index: bool) -> Ctx {
             Value::from(Some(wk.week) == season.provisional_week),
         ),
         ("rankings_frozen", Value::from(rankings_frozen)),
+        ("title_odds", ser(&title_odds(season, wk))),
+        (
+            "odds_info",
+            ser(&serde_json::json!({
+                "sims": season.playoff_odds_sims,
+                "remaining_weeks": season.remaining_weeks,
+                "playoff_weeks_played": season.playoff_weeks_played,
+                "playoff_teams": season.playoff_teams,
+                "playoff_byes": season.playoff_byes,
+            })),
+        ),
     ])
 }
 
@@ -709,6 +753,7 @@ pub fn how_it_works(season: &SeasonSummary) -> Ctx {
         ("playoff_sims", Value::from(crate::compute::PLAYOFF_SIMS)),
         ("playoff_teams", Value::from(season.playoff_teams)),
         ("playoff_byes", Value::from(season.playoff_byes)),
+        ("playoff_reseed", Value::from(season.playoff_reseed)),
         ("trade_values", ser(&season.trade_values)),
         ("trade_example", ser(&trade_example(season))),
         (

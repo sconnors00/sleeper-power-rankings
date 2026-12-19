@@ -21,6 +21,7 @@
 
 {{ ui.toc([
   ("power", "Rankings"),
+  ("title-odds", "Title odds") if title_odds else none,
   ("awards", "Awards"),
   ("results", "Results"),
   ("positions", "Positions"),
@@ -72,6 +73,33 @@
   {{ ui.chart("chart-rank-trajectory", "Line chart of each team's power rank, week by week", tall=true,
               hint="Hover or tap a line to pick out a team.", attrs={"data-through-week": week.week}) }}
 </section>
+
+{% if title_odds %}
+{% set in_playoffs = odds_info.remaining_weeks == 0 %}
+<section id="title-odds">
+  {{ ui.section_head("Championship odds", how="title-odds") }}
+  <p class="note">{% if in_playoffs -%}
+    From {{ odds_info.sims | thousands }} simulations of the rest of the playoffs{% if odds_info.playoff_weeks_played %}, with the {{ odds_info.playoff_weeks_played }} playoff week{{ "s" if odds_info.playoff_weeks_played != 1 }} already played counted as final{% endif %}. A game in progress is simulated from the start.
+  {%- else -%}
+    From {{ odds_info.sims | thousands }} simulations of the remaining {{ odds_info.remaining_weeks }} regular-season week{{ "s" if odds_info.remaining_weeks != 1 }} and the playoffs: the top {{ odds_info.playoff_teams }} get in{% if odds_info.playoff_byes %}, the top {{ odds_info.playoff_byes }} with a first-round bye{% endif %}.
+  {%- endif %}</p>
+  <div class="table-scroll">
+  <table class="data-table sortable">
+    <thead><tr><th>Team</th><th>Title</th><th class="num">Final</th>{% if in_playoffs %}<th class="num">Seed</th>{% else %}<th class="num">Playoffs</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for e in title_odds %}
+      <tr data-roster="{{ e.team.roster_id }}"{% if e.row.eliminated %} class="muted"{% endif %}>
+        {{ ui.team_cell(e.team) }}
+        <td data-sort="{{ e.row.title_pct }}">{% if e.row.eliminated %}<span class="note-inline">Out</span>{% else %}<strong>{{ ui.meter(e.row.title_pct, e.row.title_pct | pct) }}</strong>{% endif %}</td>
+        <td class="num" data-sort="{{ e.row.final_pct }}">{% if e.row.eliminated %}&mdash;{% else %}{{ e.row.final_pct | pct }}{% endif %}</td>
+        {% if in_playoffs %}<td class="num">{{ e.row.seed }}</td>{% else %}<td class="num" data-sort="{{ e.row.playoff_pct }}">{{ e.row.playoff_pct | pct }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
 
 <section id="awards" class="bare">
   <h2>Awards</h2>
