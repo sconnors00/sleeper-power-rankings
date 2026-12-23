@@ -5,7 +5,7 @@
 use minijinja::value::ValueKind;
 use minijinja::{AutoEscape, Environment, Error, ErrorKind, Output, State, Value};
 
-const TEMPLATES: [(&str, &str); 19] = [
+const TEMPLATES: [(&str, &str); 21] = [
     ("base.html", include_str!("../../templates/base.html")),
     ("_macros.html", include_str!("../../templates/_macros.html")),
     (
@@ -30,6 +30,14 @@ const TEMPLATES: [(&str, &str); 19] = [
     (
         "how_it_works.html",
         include_str!("../../templates/how_it_works.html"),
+    ),
+    (
+        "_playoffs.html",
+        include_str!("../../templates/_playoffs.html"),
+    ),
+    (
+        "playoffs.html",
+        include_str!("../../templates/playoffs.html"),
     ),
     ("_weird.html", include_str!("../../templates/_weird.html")),
     (
@@ -196,6 +204,9 @@ fn thousands(value: Value) -> String {
 }
 
 fn week_url(week: i64) -> String {
+    if week == super::context::PLAYOFFS_PAGE {
+        return "playoffs.html".to_string();
+    }
     format!("weeks/week-{week}.html")
 }
 

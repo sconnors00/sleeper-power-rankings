@@ -2,6 +2,7 @@
 //! here can be tested against the committed fixtures.
 
 pub mod acquisitions;
+pub mod bracket;
 pub mod draft;
 pub mod matchups;
 pub mod playoffs;

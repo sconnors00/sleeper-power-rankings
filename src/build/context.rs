@@ -34,6 +34,10 @@ pub fn merge(common: &Ctx, extra: Ctx) -> Value {
     Value::from_iter(all)
 }
 
+/// The Playoffs page's stand-in week number in the week picker and pager,
+/// where it sits between the last regular-season week and the recap.
+pub const PLAYOFFS_PAGE: i64 = -1;
+
 fn week_label_weeks(season: &SeasonSummary) -> Vec<i64> {
     let mut weeks: Vec<i64> = season.weeks.iter().map(|w| w.week).collect();
     if let Some(prov) = &season.provisional_week_summary {
@@ -41,6 +45,9 @@ fn week_label_weeks(season: &SeasonSummary) -> Vec<i64> {
     }
     if !season.preseason.is_empty() {
         weeks.insert(0, 0);
+    }
+    if season.playoffs.is_some() {
+        weeks.push(PLAYOFFS_PAGE);
     }
     if is_complete(season) {
         weeks.push(season.playoff_week_start);
@@ -71,6 +78,8 @@ pub fn common(season: &SeasonSummary, data_js: &str, opts: &SiteOptions, built: 
         ("built", ser(&built)),
         ("all_seasons", ser(&all_seasons)),
         ("site_root_prefix", Value::from(opts.site_root_prefix)),
+        ("playoffs_page", Value::from(PLAYOFFS_PAGE)),
+        ("playoffs", ser(&season.playoffs)),
         ("recap_week", Value::from(season.playoff_week_start)),
         ("all_weeks", ser(&week_label_weeks(season))),
     ])

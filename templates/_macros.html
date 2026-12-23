@@ -1,8 +1,8 @@
 {#- Shared building blocks. Import with
     {% import "_macros.html" as ui with context %}
   and change a component here once instead of in every template.
-  "with context" lets macros read asset_prefix, teams, week_url, all_weeks
-  and recap_week from the page being rendered. -#}
+  "with context" lets macros read asset_prefix, teams, week_url, all_weeks,
+  playoffs_page and recap_week from the page being rendered. -#}
 
 {# --- Teams ------------------------------------------------------------- #}
 
@@ -138,7 +138,7 @@
 
 {# How a week is named in the week picker and pager. #}
 {% macro week_label(w) -%}
-{% if w == 0 %}Preseason{% elif w == recap_week %}Season recap{% else %}Week {{ w }}{% endif %}
+{% if w == 0 %}Preseason{% elif w == playoffs_page %}Playoffs{% elif w == recap_week %}Season recap{% else %}Week {{ w }}{% endif %}
 {%- endmacro %}
 
 {# Previous/next links for the page showing week `current`. #}

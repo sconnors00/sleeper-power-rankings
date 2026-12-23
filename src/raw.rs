@@ -193,6 +193,38 @@ pub struct RawMatchup {
     pub players_points: HashMap<String, Option<f64>>,
 }
 
+/// One game of `/league/<id>/winners_bracket`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct RawBracketGame {
+    /// Round, from 1.
+    pub r: i64,
+    /// Game id, unique in the bracket.
+    pub m: i64,
+    #[serde(default)]
+    pub t1: Option<i64>,
+    #[serde(default)]
+    pub t2: Option<i64>,
+    /// Winning roster, once Sleeper has settled the game.
+    #[serde(default)]
+    pub w: Option<i64>,
+    #[serde(default)]
+    pub t1_from: Option<RawBracketSource>,
+    #[serde(default)]
+    pub t2_from: Option<RawBracketSource>,
+    /// The place the game decides (1 for the final), if any.
+    #[serde(default)]
+    pub p: Option<i64>,
+}
+
+/// Where a side comes from: the winner or the loser of an earlier game.
+#[derive(Debug, Clone, Deserialize)]
+pub struct RawBracketSource {
+    #[serde(default)]
+    pub w: Option<i64>,
+    #[serde(default)]
+    pub l: Option<i64>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct RawTransaction {
     #[serde(default)]

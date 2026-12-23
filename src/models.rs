@@ -586,8 +586,60 @@ pub struct SeasonSummary {
     pub remaining_weeks: i64,
     /// Playoff weeks already played, which the odds take as given.
     pub playoff_weeks_played: i64,
+    /// The playoff matchups, once the regular season is over.
+    pub playoffs: Option<Playoffs>,
     pub acquisitions: Option<AcquisitionSummary>,
     /// Current season only.
     pub trade_values: Option<TradeValues>,
     pub roster_report: Option<RosterReport>,
+}
+
+/// The playoff bracket, round by round.
+#[derive(Debug, Clone, Serialize)]
+pub struct Playoffs {
+    pub rounds: Vec<PlayoffRound>,
+    /// Index of the first round with a game left to decide, else the last.
+    pub current: usize,
+    pub champion: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PlayoffRound {
+    pub name: String,
+    pub weeks: Vec<i64>,
+    /// Teams that skip this round, best seed first.
+    pub byes: Vec<i64>,
+    pub games: Vec<PlayoffGame>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PlayoffGame {
+    pub id: i64,
+    pub round: i64,
+    /// The place the game decides (1 for the final), if any.
+    pub place: Option<i64>,
+    pub sides: [PlayoffSide; 2],
+    pub winner: Option<i64>,
+    /// The pairing was worked out here; Sleeper hasn't posted it.
+    pub unconfirmed: bool,
+}
+
+impl PlayoffGame {
+    pub fn loser(&self) -> Option<i64> {
+        let winner = self.winner?;
+        self.sides
+            .iter()
+            .filter_map(|s| s.roster_id)
+            .find(|rid| *rid != winner)
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PlayoffSide {
+    /// `None` until the game that fills this side is decided.
+    pub roster_id: Option<i64>,
+    pub seed: Option<i64>,
+    /// The round's total so far; `None` before kickoff.
+    pub points: Option<f64>,
+    pub waiting_for: Option<String>,
 }

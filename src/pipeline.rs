@@ -10,22 +10,23 @@ use indexmap::IndexMap;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::compute::bracket::{build_playoffs, PlayoffScores};
 use crate::compute::draft::grade_draft;
 use crate::compute::matchups::{
     apply_official_records, build_provisional_week_summary, build_week_summaries, RosterMap,
 };
 use crate::compute::playoffs::{
-    playoff_byes, playoff_weeks, schedule_pairs, simulate_playoff_odds, Bracket,
+    playoff_byes, playoff_weeks, schedule_pairs, seed_playoffs, simulate_playoff_odds, Bracket,
 };
 use crate::compute::preseason::build_preseason_rankings;
 use crate::compute::season::build_season_board;
 use crate::compute::trades::{build_trade_values, nfl_byes, WeekSet};
 use crate::compute::{acquisitions, build_teams, rosters, PLAYOFF_SIMS};
 use crate::config::{Settings, UsageError};
-use crate::models::{PlayoffOddsRow, PreseasonRow, SeasonSummary, WeekSummary};
+use crate::models::{PlayoffOddsRow, Playoffs, PreseasonRow, SeasonSummary, WeekSummary};
 use crate::raw::{
-    text_of, League, LeagueSettings, PlayerMap, RawDraft, RawMatchup, RawPick, RawRoster,
-    RawTransaction, RawUser, State,
+    text_of, League, LeagueSettings, PlayerMap, RawBracketGame, RawDraft, RawMatchup, RawPick,
+    RawRoster, RawTransaction, RawUser, State,
 };
 use crate::sleeper::{SleeperClient, SleeperError};
 
@@ -324,6 +325,20 @@ pub fn build_season(
         (Vec::new(), Remaining::new(), 0)
     };
 
+    // A build cut short with --through shows the season as of that week.
+    let playoffs = if !truncated && through_week > 0 && through_week >= playoff_week_start - 1 {
+        fetch_playoffs(
+            client,
+            &league,
+            league_id,
+            &season,
+            &rosters,
+            is_current.then_some(state.week),
+        )
+    } else {
+        None
+    };
+
     let draft = fetch_draft(client, &league)
         .map(|(draft, picks)| grade_draft(&picks, &players, draft.settings.budget.unwrap_or(0)));
 
@@ -387,6 +402,7 @@ pub fn build_season(
         playoff_reseed: league.settings.playoff_seed_type == Some(1),
         remaining_weeks: remaining.len() as i64,
         playoff_weeks_played,
+        playoffs,
         acquisitions: Some(acquisitions),
         trade_values,
         roster_report: Some(roster_report),
@@ -657,6 +673,72 @@ fn playoff_odds_for(
     );
     let played = results.len() as i64;
     (odds, remaining, played)
+}
+
+/// The playoff matchups and their scores. Best-effort: without Sleeper's
+/// bracket (or a playoff week's scores) there's just no Playoffs page.
+/// `current_week` is `None` for a past season.
+fn fetch_playoffs(
+    client: &SleeperClient,
+    league: &League,
+    league_id: &str,
+    season: &str,
+    rosters: &[RawRoster],
+    current_week: Option<i64>,
+) -> Option<Playoffs> {
+    let settings = &league.settings;
+    let past = current_week.is_none();
+    let raw: Vec<RawBracketGame> = try_parse(client.get_winners_bracket(league_id, season, past))?;
+    if raw.is_empty() {
+        return None;
+    }
+    let bracket = Bracket::new(
+        settings.playoff_teams,
+        settings.playoff_week_start,
+        settings.playoff_round_type,
+        settings.playoff_seed_type,
+    );
+    let mut scores = PlayoffScores::new();
+    for week in bracket.rounds.iter().flatten() {
+        // Weeks still to come have no scores to fetch.
+        if current_week.is_some_and(|now| *week > now) {
+            continue;
+        }
+        let week_raw: Vec<RawMatchup> =
+            try_parse(client.get_matchups(league_id, season, *week, past))?;
+        let points = week_raw
+            .iter()
+            .map(|m| (m.roster_id, m.custom_points.or(m.points).unwrap_or(0.0)))
+            .collect();
+        scores.insert(*week, points);
+    }
+    let wins = rosters
+        .iter()
+        .map(|r| {
+            let s = &r.settings;
+            (r.roster_id, s.wins as f64 + s.ties as f64 / 2.0)
+        })
+        .collect();
+    let points_for = rosters
+        .iter()
+        .map(|r| {
+            let s = &r.settings;
+            (r.roster_id, s.fpts + s.fpts_decimal / 100.0)
+        })
+        .collect();
+    let divisions: Option<BTreeMap<i64, Option<i64>>> = (settings.divisions != 0).then(|| {
+        rosters
+            .iter()
+            .map(|r| (r.roster_id, r.settings.division))
+            .collect()
+    });
+    let seeds = seed_playoffs(
+        &wins,
+        &points_for,
+        settings.playoff_teams,
+        divisions.as_ref(),
+    );
+    build_playoffs(&raw, &bracket, &seeds, &scores, current_week)
 }
 
 /// Every earlier league id in the renewal chain, most recent first. Stops at

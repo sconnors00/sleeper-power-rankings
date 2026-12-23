@@ -1,0 +1,34 @@
+{#- One playoff round's matchups. Import "with context" (reads `teams`). -#}
+{% import "_macros.html" as ui with context %}
+
+{% macro weeks_label(r) -%}
+Week{% if r.weeks | length > 1 %}s {{ r.weeks | first }}&ndash;{{ r.weeks | last }}{% else %} {{ r.weeks | first }}{% endif %}
+{%- endmacro %}
+
+{% macro side(s, won) -%}
+<div class="matchup-side{% if won %} matchup-winner{% endif %}">
+  {% if s.roster_id is not none %}<span class="playoff-team">{% if s.seed %}<span class="playoff-seed" title="Seed {{ s.seed }}">{{ s.seed }}</span>{% endif %}{{ ui.team_inline(teams[s.roster_id]) }}</span>{% else %}<span class="playoff-tbd">{{ s.waiting_for }}</span>{% endif %}
+  <span class="matchup-score">{% if s.points is not none %}{{ s.points | fmt2 }}{% endif %}</span>
+</div>
+{%- endmacro %}
+
+{% macro games(r) -%}
+<ul class="scoreboard">
+  {% for g in r.games %}
+  {% set a, b = g.sides[0], g.sides[1] %}
+  {% set scored = a.points is not none and b.points is not none %}
+  <li class="matchup">
+    {% if g.place %}<span class="playoff-place">{% if g.place == 1 %}Championship{% elif g.place == 3 %}3rd place{% else %}{{ g.place }}th place{% endif %}</span>{% endif %}
+    {{ side(a, g.winner is not none and g.winner == a.roster_id) }}
+    {{ side(b, g.winner is not none and g.winner == b.roster_id) }}
+    <span class="matchup-margin">{% if g.winner is not none %}{% if scored %}{% if a.points == b.points %}tied; better seed advances{% else %}by {{ (a.points - b.points) | abs | fmt2 }}{% endif %}{% else %}final{% endif %}{% elif scored %}in progress{% elif a.roster_id is not none and b.roster_id is not none %}not started{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% if r.byes %}
+<p class="note">First-round bye: {% for rid in r.byes %}{{ teams[rid].name }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
+{% if r.games | selectattr("unconfirmed") | list %}
+<p class="note">Sleeper hasn't posted {{ "all of " if r.games | rejectattr("unconfirmed") | list }}these matchups yet, so they're worked out from last round's scores. A stat correction could still change them.</p>
+{% endif %}
+{%- endmacro %}

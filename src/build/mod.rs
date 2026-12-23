@@ -77,6 +77,9 @@ pub fn render_site(season: &SeasonSummary, output_dir: &Path, opts: &SiteOptions
             context::week(season, wk, false),
         ));
     }
+    if season.playoffs.is_some() {
+        pages.push(("playoffs.html".into(), "playoffs.html", context::Ctx::new()));
+    }
     if crate::pipeline::is_complete(season) {
         let recap = context::recap(season);
         pages.push((

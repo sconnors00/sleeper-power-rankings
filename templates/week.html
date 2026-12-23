@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui with context %}
+{% import "_playoffs.html" as po with context %}
 {% set active_page = "latest" if is_index else "week" %}
 {% set current_week = week.week %}
 {% set uses_charts = true %}
@@ -20,6 +21,7 @@
 </div>
 
 {{ ui.toc([
+  ("playoffs", "Playoffs") if is_index and playoffs else none,
   ("power", "Rankings"),
   ("title-odds", "Title odds") if title_odds else none,
   ("awards", "Awards"),
@@ -28,6 +30,15 @@
   ("lineups", "Lineups") if lineup_rows else none,
   ("moves", "Roster moves"),
 ] | select | list) }}
+
+{% if is_index and playoffs %}
+{% set r = playoffs.rounds[playoffs.current] %}
+<section id="playoffs">
+  {% call ui.section_head("Playoff matchups") %}<a href="{{ asset_prefix }}playoffs.html">Full bracket</a>{% endcall %}
+  <p class="note">{% if playoffs.champion is not none %}Champion: <strong>{{ teams[playoffs.champion].name }}</strong>. {% endif %}{{ r.name }}, {{ po.weeks_label(r) }}.</p>
+  {{ po.games(r) }}
+</section>
+{% endif %}
 
 <section id="power">
   {{ ui.section_head("Power rankings", how="power", link_text="How the rankings are calculated") }}

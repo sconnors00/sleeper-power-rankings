@@ -187,6 +187,17 @@ highest/lowest scoring team, highest/lowest scoring active (starting) player,
 highest bench player, and the season's closest game and biggest blowout.
 Regular season only.
 
+### Playoffs
+
+Once the regular season is over, `playoffs.html` ("Playoffs" in the nav, and
+after the last week in the week dropdown) lists every matchup of the
+championship bracket by round, with seeds, scores, byes and the 3rd- and
+5th-place games. The round being played is also at the top of the Latest page.
+The bracket is Sleeper's. Sleeper can take days after the games to fill in the
+next round, so until it does the matchups are worked out from the scores
+(re-seeded if the league re-seeds; a tie goes to the better seed) and marked
+as such. The consolation bracket isn't shown. Past seasons get the page too.
+
 ### Past seasons
 
 `ffpr build` always walks the league's `previous_league_id` chain and builds

@@ -473,6 +473,31 @@ impl SleeperClient {
         }
     }
 
+    /// The championship bracket. `completed` seasons are read from the cache
+    /// once every game has a winner.
+    pub fn get_winners_bracket(
+        &self,
+        league_id: &str,
+        season: &str,
+        completed: bool,
+    ) -> Result<Value> {
+        let cache = self.raw_dir(season)?.join("winners_bracket.json");
+        let path = format!("/league/{league_id}/winners_bracket");
+        let decided = |data: &Value| {
+            data.as_array().is_some_and(|games| {
+                !games.is_empty()
+                    && games
+                        .iter()
+                        .all(|g| g.get("w").is_some_and(|w| !w.is_null()))
+            })
+        };
+        if completed {
+            self.fetch_cache_first(&path, &cache, Some(&decided))
+        } else {
+            self.fetch_with_fallback_cache(&path, &cache, None)
+        }
+    }
+
     pub fn get_transactions(
         &self,
         league_id: &str,

@@ -353,6 +353,7 @@ fn rivalries_follow_the_manager_across_rosters() {
         playoff_reseed: false,
         remaining_weeks: 0,
         playoff_weeks_played: 0,
+        playoffs: None,
         acquisitions: None,
         trade_values: None,
         roster_report: None,

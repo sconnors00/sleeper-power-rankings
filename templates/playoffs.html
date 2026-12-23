@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% import "_playoffs.html" as po with context %}
+{% set active_page = "playoffs" %}
+{% set current_week = playoffs_page %}
+{% block title %}Playoffs &middot; {{ league_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <span class="page-kicker">{{ season_year }}</span>
+  <h1 class="page-title">Playoffs</h1>
+  <p class="lede">{% if playoffs.champion is not none %}Champion: <strong>{{ teams[playoffs.champion].name }}</strong>.{% else %}Every matchup, round by round.{% endif %}{% if playoffs.rounds[0].games[0].sides[0].seed %} The number by each team is its seed.{% endif %}</p>
+  {{ ui.week_pager(playoffs_page) }}
+</div>
+
+{% for r in playoffs.rounds %}
+<section id="round-{{ loop.index }}">
+  {% call ui.section_head(r.name) %}<span class="note-inline">{{ po.weeks_label(r) }}</span>{% endcall %}
+  {{ po.games(r) }}
+</section>
+{% endfor %}
+
+{{ ui.week_pager(playoffs_page, label="More weeks") }}
+{% endblock %}

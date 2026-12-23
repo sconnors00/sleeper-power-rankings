@@ -298,6 +298,41 @@ fn the_week_pager_shows_only_when_there_is_another_week() {
 }
 
 #[test]
+fn the_playoffs_page_follows_the_last_week() {
+    use ffpr::compute::{bracket::build_playoffs, playoffs::Bracket};
+    let data = tempfile::tempdir().unwrap();
+    let mut season = fixture_season(data.path());
+    let out = tempfile::tempdir().unwrap();
+    render(&season, out.path());
+    assert!(!out.path().join("playoffs.html").exists());
+
+    let raw = serde_json::from_value::<Vec<ffpr::raw::RawBracketGame>>(serde_json::json!([
+        {"r": 1, "m": 1, "t1": 1, "t2": 4}, {"r": 1, "m": 2, "t1": 2, "t2": 3},
+        {"r": 2, "m": 3, "p": 1, "t1_from": {"w": 1}, "t2_from": {"w": 2}}
+    ]))
+    .unwrap();
+    let scores = [(6, [(1, 120.0), (4, 100.5), (2, 90.0), (3, 95.0)].into())].into();
+    let bracket = Bracket::new(4, 6, None, None);
+    season.playoff_week_start = 6;
+    season.playoffs = build_playoffs(&raw, &bracket, &[1, 2, 3, 4], &scores, Some(7));
+    let out = tempfile::tempdir().unwrap();
+    render(&season, out.path());
+
+    let week5 = read(&out.path().join("weeks/week-5.html"));
+    assert!(week5.contains("href=\"../playoffs.html\" rel=\"next\">Playoffs"));
+    assert!(
+        !week5.contains("id=\"playoffs\""),
+        "only on the latest page"
+    );
+    let page = read(&out.path().join("playoffs.html"));
+    assert!(page.contains("by 19.50"));
+    assert!(page.contains("weeks/week-6.html\" rel=\"next\">Season recap"));
+    let index = read(&out.path().join("index.html"));
+    assert!(index.contains("id=\"playoffs\""));
+    assert!(index.contains("Championship, Week 7."));
+}
+
+#[test]
 fn the_season_charts_jump_link_hides_with_the_charts() {
     let data = tempfile::tempdir().unwrap();
     let out = tempfile::tempdir().unwrap();

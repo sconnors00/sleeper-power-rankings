@@ -685,6 +685,13 @@ tbody tr:hover td.pos-worst { background: var(--bad-soft); }
 .matchup-winner .matchup-score { font-weight: 800; }
 .matchup-margin { display: block; font-size: 0.75rem; color: var(--text-muted); text-align: right; padding-bottom: 0.2rem; }
 
+/* Playoff matchups: the scoreboard's cards, with seeds and open slots. */
+.playoff-team { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.playoff-seed { flex-shrink: 0; min-width: 1rem; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-align: center; }
+.playoff-place { display: block; padding-top: 0.2rem; font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); }
+.playoff-tbd { font-style: italic; }
+.scoreboard + .note { margin-top: 0.6rem; }
+
 /* Charts. */
 .chart-container {
   position: relative;
